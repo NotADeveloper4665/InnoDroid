@@ -1,6 +1,8 @@
 Innodroid
 =========
 
+<img src="App/res/drawable-nodpi/ic_logo.png" alt="Innodroid app icon" width="128" height="128">
+
 [![Build Status](https://github.com/NotADeveloper4665/InnoDroid/actions/workflows/android-ci.yml/badge.svg)](https://github.com/NotADeveloper4665/InnoDroid/actions/workflows/android-ci.yml)
 
 Innodroid is a fork of [Inno Setup Extractor for Android](https://github.com/alanwoolley/innoextract-android) by Alan Woolley, based on [innoextract](https://constexpr.org/innoextract/) by Daniel Scharrer.
