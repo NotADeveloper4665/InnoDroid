@@ -85,6 +85,15 @@ class ProgressFragment : androidx.fragment.app.Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         binding.returnButton.setOnClickListener { onReturnPressed() }
+        extractionViewModel.progress.observe(viewLifecycleOwner, ::updateProgress)
+        extractionViewModel.status.observe(viewLifecycleOwner, ::updateStatus)
+        extractionViewModel.isComplete.observe(viewLifecycleOwner) { if (it) onExtractFinished() }
+        extractionViewModel.isError.observe(viewLifecycleOwner) { if (it) onExtractFailed() }
+    }
+
+    override fun onDestroyView() {
+        _binding = null
+        super.onDestroyView()
     }
 
     override fun onDetach() {
@@ -95,9 +104,5 @@ class ProgressFragment : androidx.fragment.app.Fragment() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         extractionViewModel = ViewModelProvider(requireActivity())[ExtractionViewModel::class.java]
-        extractionViewModel.progress.observe(this) { v -> updateProgress(v) }
-        extractionViewModel.status.observe(this) { status -> updateStatus(status) }
-        extractionViewModel.isComplete.observe(this) { complete -> onExtractFinished() }
-        extractionViewModel.isError.observe(this) { error -> onExtractFailed() }
     }
 }
