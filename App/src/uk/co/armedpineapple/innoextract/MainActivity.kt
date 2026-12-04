@@ -176,15 +176,26 @@ class MainActivity : OnFragmentInteractionListener, AppCompatActivity() {
         if (requestCode == NOTIFICATION_REQUEST) startExtraction()
     }
 
-    private fun startExtraction() {
+    fun confirmExtractionRetry() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.retry_extraction)
+            .setMessage(R.string.retry_extraction_message)
+            .setNeutralButton(R.string.start_again) { _, _ -> onReturnButtonPressed() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.retry_extraction) { _, _ -> startExtraction(false) }
+            .show()
+    }
+
+    private fun startExtraction(verifyInstaller: Boolean = true) {
         val source = extractionViewModel.fileUri ?: return
         val target = extractionViewModel.target.value ?: return
         if (!isServiceBound || extractService.isExtracting) return
+        extractionViewModel.onRetryStarted()
         showProgressFragment()
         toast(getString(R.string.extracting_simple), Toast.LENGTH_SHORT)
         try {
             extractService.extract(
-                source, extractionViewModel.parts, target, extractionViewModel, configuration
+                source, extractionViewModel.parts, target, extractionViewModel, configuration, verifyInstaller
             )
         } catch (e: Exception) {
             extractionViewModel.onFailure(e)

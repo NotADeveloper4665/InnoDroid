@@ -7,6 +7,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.lifecycle.ViewModelProvider
 import uk.co.armedpineapple.innoextract.R
+import uk.co.armedpineapple.innoextract.MainActivity
 import uk.co.armedpineapple.innoextract.databinding.FragmentProgressBinding
 import uk.co.armedpineapple.innoextract.viewmodels.ExtractionViewModel
 
@@ -79,11 +80,23 @@ class ProgressFragment : androidx.fragment.app.Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        binding.returnButton.setOnClickListener { onReturnPressed() }
+        binding.returnButton.setOnClickListener {
+            if (extractionViewModel.canRetry.value == true) {
+                (activity as? MainActivity)?.confirmExtractionRetry()
+            } else onReturnPressed()
+        }
+        extractionViewModel.canRetry.observe(viewLifecycleOwner) { retry ->
+            binding.returnButton.setText(if (retry) R.string.retry_extraction else R.string.start_again)
+        }
         extractionViewModel.progress.observe(viewLifecycleOwner, ::updateProgress)
         extractionViewModel.status.observe(viewLifecycleOwner, ::updateStatus)
         extractionViewModel.isComplete.observe(viewLifecycleOwner) { if (it) onExtractFinished() }
-        extractionViewModel.isError.observe(viewLifecycleOwner) { if (it) onExtractFailed() }
+        extractionViewModel.isError.observe(viewLifecycleOwner) {
+            if (it) onExtractFailed()
+            else if (extractionViewModel.isComplete.value != true) {
+                binding.returnButton.visibility = View.INVISIBLE
+            }
+        }
     }
 
     override fun onDestroyView() {

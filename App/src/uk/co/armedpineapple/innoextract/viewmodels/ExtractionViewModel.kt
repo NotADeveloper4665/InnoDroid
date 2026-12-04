@@ -15,6 +15,7 @@ import uk.co.armedpineapple.innoextract.gogapi.GogGame
 import uk.co.armedpineapple.innoextract.gogapi.OkHttpGogApi
 import uk.co.armedpineapple.innoextract.service.InnoValidationResult
 import uk.co.armedpineapple.innoextract.service.ExtractCallback
+import uk.co.armedpineapple.innoextract.service.ExtractService
 import uk.co.armedpineapple.innoextract.R
 
 class ExtractionViewModel(application: Application) : AndroidViewModel(application), ExtractCallback {
@@ -106,8 +107,19 @@ class ExtractionViewModel(application: Application) : AndroidViewModel(applicati
 
     override fun onFailure(e: Exception) {
         Log.e(LOG_TAG, "Extraction failed", e)
+        mutableCanRetry.value = e is ExtractService.PreflightIntegrityException
         mutableStatus.value = e.localizedMessage ?: getApplication<Application>().getString(R.string.failed)
         onFail()
+    }
+
+    private val mutableCanRetry = MutableLiveData(false)
+    val canRetry: LiveData<Boolean> = mutableCanRetry
+
+    fun onRetryStarted() {
+        mutableCanRetry.value = false
+        mutableIsError.value = false
+        mutableStatus.value = ""
+        mutableProgress.value = 0
     }
 
     fun onComplete() {
@@ -120,6 +132,7 @@ class ExtractionViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun reset() {
+        mutableCanRetry.value = false
         fileUri = null
         parts = emptyList()
         gogUpdateJob?.cancel()

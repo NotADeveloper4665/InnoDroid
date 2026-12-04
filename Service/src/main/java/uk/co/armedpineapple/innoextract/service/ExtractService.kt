@@ -51,6 +51,9 @@ class ExtractService : Service(), IExtractService {
     private var sampleTime = 0L
     private var bytesPerSecond = 0L
     private var failureMessage: String? = null
+    private var integrityMismatch = false
+
+    class PreflightIntegrityException(message: String) : IOException(message)
     private var destination: Uri? = null
     private var outputPath: String = ""
 
@@ -126,14 +129,14 @@ class ExtractService : Service(), IExtractService {
     @Synchronized
     fun extract(
         toExtract: Uri, parts: List<Uri>, extractDir: Uri,
-        callback: ExtractCallback, configuration: Configuration
+        callback: ExtractCallback, configuration: Configuration, verifyInstaller: Boolean = true
     ) {
         if (isBusy) throw ServiceBusyException()
         val root = DocumentFile.fromTreeUri(this, extractDir)
             ?: throw IOException("Could not access the destination directory")
         destination = extractDir
         documentCache = DocumentFileCache(root)
-        doExtract(toExtract, parts, "/", callback, configuration)
+        doExtract(toExtract, parts, "/", callback, configuration, verifyInstaller)
     }
 
     private fun openInput(uri: Uri): ParcelFileDescriptor =
@@ -150,18 +153,19 @@ class ExtractService : Service(), IExtractService {
 
     private fun doExtract(
         installer: Uri, parts: List<Uri>, output: String,
-        callback: ExtractCallback, configuration: Configuration
+        callback: ExtractCallback, configuration: Configuration, verifyInstaller: Boolean = true
     ) {
         this.callback = callback
         this.configuration = configuration
         timedOut = false
         currentFile = null
         failureMessage = null
+        integrityMismatch = false
         outputPath = output
         synchronized(controls) {
             paused = false
             cancelled = false
-            verifying = true
+            verifying = verifyInstaller
             jobId = SystemClock.elapsedRealtime()
             resetProgress()
         }
@@ -187,17 +191,21 @@ class ExtractService : Service(), IExtractService {
                 val fds = parts.map { openInput(it).also(descriptors::add).fd }.toIntArray()
                 val sliceNames = names.toTypedArray()
                 checkpoint()
-                val verification = nativeExtract(source.fd, filename, output, sliceNames, fds, true)
-                checkpoint()
-                if (verification != 0) throw IOException(
-                    failureMessage ?: getString(R.string.integrity_failed)
-                )
-                failureMessage = null
-                synchronized(controls) {
-                    verifying = false
-                    resetProgress()
-                    if (configuration.showOngoingNotification) {
-                        notificationManager.notify(ONGOING_NOTIFICATION, progressNotification())
+                if (verifyInstaller) {
+                    val verification = nativeExtract(source.fd, filename, output, sliceNames, fds, true)
+                    checkpoint()
+                    if (verification != 0) {
+                        val detail = failureMessage ?: getString(R.string.integrity_failed)
+                        if (integrityMismatch) throw PreflightIntegrityException(detail)
+                        throw IOException(detail)
+                    }
+                    failureMessage = null
+                    synchronized(controls) {
+                        verifying = false
+                        resetProgress()
+                        if (configuration.showOngoingNotification) {
+                            notificationManager.notify(ONGOING_NOTIFICATION, progressNotification())
+                        }
                     }
                 }
                 val result = nativeExtract(source.fd, filename, output, sliceNames, fds, false)
@@ -348,6 +356,8 @@ class ExtractService : Service(), IExtractService {
     fun reportExtractionError(message: ByteArray) {
         if (failureMessage == null) {
             val error = message.toString(Charsets.UTF_8)
+            integrityMismatch = error.startsWith("Integrity test failed") ||
+                error.startsWith("Installer size mismatch")
             failureMessage = if (error.contains("could not open slice")) {
                 getString(R.string.missing_installer_parts, error)
             } else error

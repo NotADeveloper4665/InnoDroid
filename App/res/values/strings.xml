@@ -28,4 +28,6 @@
     <string name="choose_installer_parts">Select one installer EXE and its accompanying BIN files.</string>
     <string name="about_details">Version %1$s\n\nExtracts Windows installers made with Inno Setup. Based on Inno Setup Extractor for Android by Alan Woolley and innoextract by Daniel Scharrer.</string>
     <string name="source_code">Source code</string>
+    <string name="retry_extraction">Extract anyway</string>
+    <string name="retry_extraction_message">The installer failed verification. Extract anyway skips the full preflight check. Some extracted files may be incomplete or corrupt.</string>
 </resources>

@@ -1150,7 +1150,7 @@ void process_file(const fs::path & installer, const extract_options & o) {
 	}
 
 #ifdef __ANDROID__
-	if(o.test) {
+	if(o.test || o.extract) {
 		boost::uint64_t output_size = 0;
 		boost::uint64_t multipart_size = 0;
 		boost::uint64_t largest_single = 0;
@@ -1382,7 +1382,12 @@ void process_file(const fs::path & installer, const extract_options & o) {
 			const setup::data_entry & data = info.data_entries[location.second];
 
 			if(output_size != data.uncompressed_size) {
-				if(o.test) throw std::runtime_error("Installer data is truncated");
+				if(o.test) {
+					std::ostringstream error;
+					error << "Installer size mismatch: read " << output_size
+					      << " bytes, expected " << data.uncompressed_size;
+					throw std::runtime_error(error.str());
+				}
 				log_warning << "Unexpected output file size: " << output_size << " != " << data.uncompressed_size;
 			}
 
