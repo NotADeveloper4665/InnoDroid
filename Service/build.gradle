@@ -27,9 +27,12 @@ version ext.VERSION
 group ext.GROUP_ID
 
 android {
-    compileSdkVersion 34
+    compileSdkVersion 36
 
     namespace 'uk.co.armedpineapple.innoextract.service'
+    ndkVersion '28.2.13676358'
+    kotlinOptions { jvmTarget = '17' }
+    publishing { singleVariant('release') }
 
     compileOptions {
         sourceCompatibility = 17
@@ -38,7 +41,7 @@ android {
 
     defaultConfig {
         minSdkVersion 26
-        targetSdkVersion 34
+        targetSdkVersion 36
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
