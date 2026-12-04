@@ -21,9 +21,11 @@
             android:layout_height="wrap_content">
 
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:text="@string/ready_to_extract"
+                android:layout_marginEnd="8dp"
+                app:layout_constraintEnd_toStartOf="@id/extractButton"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toTopOf="parent"
@@ -31,7 +33,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/extractButton"
-                style="@style/Widget.Material3.Button.TextButton"
+                style="@style/Widget.Innodroid.SelectorAction"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/extract"
@@ -59,9 +61,11 @@
             android:layout_height="wrap_content">
 
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:text="@string/choose_a_target_directory"
+                android:layout_marginEnd="8dp"
+                app:layout_constraintEnd_toStartOf="@id/chooseTargetButton"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toTopOf="parent"
@@ -69,7 +73,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/chooseTargetButton"
-                style="@style/Widget.Material3.Button.TextButton"
+                style="@style/Widget.Innodroid.SelectorAction"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/select"
@@ -95,17 +99,20 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/chooseFileButton"
-                style="@style/Widget.Material3.Button.TextButton"
+                style="@style/Widget.Innodroid.SelectorAction"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/select"
+                app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintTop_toTopOf="parent" />
 
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:text="@string/choose_an_inno_setup_installer"
+                android:layout_marginEnd="8dp"
+                app:layout_constraintEnd_toStartOf="@id/chooseFileButton"
                 android:textColor="@color/secondaryTextColor"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
