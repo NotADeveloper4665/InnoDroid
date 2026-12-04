@@ -25,4 +25,6 @@
     <string name="extraction_cancelled">Extraction cancelled. Previously extracted files remain in the destination.</string>
     <string name="extraction_timed_out">Android stopped the foreground service after its time limit.</string>
     <string name="extraction_rate">%1$s/s · %2$s remaining</string>
+    <string name="select_installer_exe">Select the GOG setup EXE and all its accompanying BIN files together. A BIN file cannot be opened on its own.</string>
+    <string name="could_not_seek_installer">Innodroid cannot read this file from its current location. Select a copy saved on this device.</string>
 </resources>

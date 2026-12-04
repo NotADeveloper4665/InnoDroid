@@ -12,6 +12,8 @@ import android.net.Uri
 import android.os.Binder
 import android.os.SystemClock
 import android.text.format.Formatter
+import android.system.ErrnoException
+import android.system.Os
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.Handler
@@ -103,7 +105,23 @@ class ExtractService : Service(), IExtractService {
     @Synchronized
     override fun check(toCheck: Uri): InnoValidationResult {
         if (isBusy) throw ServiceBusyException()
-        return openInput(toCheck).use { nativeCheck(it.fd) }
+        if (displayName(toCheck)?.endsWith(".bin", ignoreCase = true) == true) {
+            throw IOException(getString(R.string.select_installer_exe))
+        }
+        return openInput(toCheck).use { descriptor ->
+            val signature = ByteArray(8)
+            val length = try {
+                Os.pread(descriptor.fileDescriptor, signature, 0, signature.size, 0)
+            } catch (e: ErrnoException) {
+                throw IOException(getString(R.string.could_not_seek_installer), e)
+            }
+            if (length == signature.size &&
+                signature.toString(Charsets.US_ASCII) in setOf("idska16\u001a", "idska32\u001a")
+            ) {
+                throw IOException(getString(R.string.select_installer_exe))
+            }
+            nativeCheck(descriptor.fd)
+        }
     }
 
     @Synchronized
@@ -135,13 +153,13 @@ class ExtractService : Service(), IExtractService {
         contentResolver.openFileDescriptor(uri, "r")
             ?: throw IOException("Could not open installer input")
 
-    private fun inputName(uri: Uri): String {
-        val name = contentResolver.query(
-            uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
-        )?.use { if (it.moveToFirst()) it.getString(0) else null }
-        return name?.takeIf { it.isNotBlank() && '/' !in it && '\\' !in it }
+    private fun displayName(uri: Uri): String? = contentResolver.query(
+        uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+    )?.use { if (it.moveToFirst()) it.getString(0) else null }
+
+    private fun inputName(uri: Uri): String =
+        displayName(uri)?.takeIf { it.isNotBlank() && '/' !in it && '\\' !in it }
             ?: throw IOException("Could not determine installer filename")
-    }
 
     private fun doExtract(
         installer: Uri, parts: List<Uri>, output: String,

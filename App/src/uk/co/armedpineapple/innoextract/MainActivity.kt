@@ -38,7 +38,6 @@ import uk.co.armedpineapple.innoextract.fragments.SelectorFragment
 import uk.co.armedpineapple.innoextract.gogapi.GogGame
 import uk.co.armedpineapple.innoextract.service.Configuration
 import uk.co.armedpineapple.innoextract.service.ExtractService
-import uk.co.armedpineapple.innoextract.service.InnoValidationResult
 import uk.co.armedpineapple.innoextract.services.FirstLaunchService
 import uk.co.armedpineapple.innoextract.viewmodels.ExtractionViewModel
 import javax.inject.Inject
@@ -114,35 +113,23 @@ class MainActivity : OnFragmentInteractionListener, AppCompatActivity() {
 
             if (launchIntent != null) {
                 val uri = launchIntent?.data
-                if (uri != null) {
-                    (supportFragmentManager.findFragmentById(R.id.bottomFragment) as? SelectorFragment)?.onNewFile(
-                        uri
-                    )
-                }
                 launchIntent = null
+                val selector = supportFragmentManager.findFragmentById(R.id.bottomFragment) as? SelectorFragment
+                if (uri != null && selector != null) {
+                    selector.onNewFile(uri)
+                    return
+                }
             }
+            if (extractionViewModel.validationResult.value == null) onFileSelected()
         }
     }
-
 
     override fun onFileSelected() {
         if (!isServiceBound || extractService.isExtracting) {
             return
         }
 
-        extractionViewModel.fileUri?.let {
-            val result = try {
-                extractService.check(it)
-            } catch (e: Exception) {
-                Log.w(LOG_TAG, "Could not read installer", e)
-                InnoValidationResult(false, -1, byteArrayOf(), byteArrayOf())
-            }
-            extractionViewModel.onFileValidated(result)
-            if (!result.isValid) {
-                val errorFragment = FileValidationErrorFragment()
-                errorFragment.show(supportFragmentManager, "error")
-            }
-        }
+        extractionViewModel.validateSelection(extractService)
     }
 
     override fun onReturnButtonPressed() {
@@ -187,6 +174,7 @@ class MainActivity : OnFragmentInteractionListener, AppCompatActivity() {
     }
 
     private fun startExtraction(verifyInstaller: Boolean = true) {
+        if (extractionViewModel.validationResult.value?.isValid != true) return
         val source = extractionViewModel.fileUri ?: return
         val target = extractionViewModel.target.value ?: return
         if (!isServiceBound || extractService.isExtracting) return
@@ -266,7 +254,12 @@ class MainActivity : OnFragmentInteractionListener, AppCompatActivity() {
         binding.lifecycleOwner = this
         binding.vm = extractionViewModel
         _binding = binding
-
+        extractionViewModel.validationError.observe(this) { message ->
+            if (message != null && !supportFragmentManager.isStateSaved) {
+                FileValidationErrorFragment.withDetail(message).show(supportFragmentManager, "error")
+                extractionViewModel.clearValidationError()
+            }
+        }
         if (savedInstanceState == null) showSelectorFragment()
         ViewCompat.setOnApplyWindowInsetsListener(binding.mainMotion) { view, insets ->
             val bars = insets.getInsets(

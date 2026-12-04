@@ -103,7 +103,7 @@ class SelectorFragment : androidx.fragment.app.Fragment() {
                     if (files.size == 1) {
                         onNewFile(files.first())
                     } else if (files.isNotEmpty()) {
-                        val named = files.associateWith { displayName(it) }
+                        val named = files.associateWith { runCatching { displayName(it) }.getOrNull() }
                         val installers = named.filterValues { it?.endsWith(".exe", true) == true }
                         val parts = named.filterValues { it?.endsWith(".bin", true) == true }
                         if (installers.size == 1 && parts.size + 1 == files.size) {

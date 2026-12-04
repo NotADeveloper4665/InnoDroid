@@ -30,4 +30,5 @@
     <string name="source_code">Source code</string>
     <string name="retry_extraction">Extract anyway</string>
     <string name="retry_extraction_message">The installer failed verification. Extract anyway skips the full preflight check. Some extracted files may be incomplete or corrupt.</string>
+    <string name="could_not_open_installer">Could not open installer</string>
 </resources>

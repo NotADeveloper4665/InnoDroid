@@ -7,7 +7,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -34,6 +37,9 @@ class ExtractionViewModel(application: Application) : AndroidViewModel(applicati
 
     private val gogApi = OkHttpGogApi(context = application.applicationContext)
     private var gogUpdateJob: Job? = null
+    private var validationJob: Job? = null
+    private val mutableValidationError = MutableLiveData<String?>()
+    val validationError: LiveData<String?> = mutableValidationError
 
     val gogGame: LiveData<GogGame?> = mutableGogGame
     val validationResult: LiveData<InnoValidationResult?> = mutableValidationResult
@@ -52,11 +58,45 @@ class ExtractionViewModel(application: Application) : AndroidViewModel(applicati
 
 
     fun onFileSelected(uri: Uri, parts: List<Uri>) {
+        validationJob?.cancel()
+        gogUpdateJob?.cancel()
+        mutableValidationError.value = null
+        mutableValidationResult.value = null
+        mutableGogGame.value = null
+        mutableTitle.value = ""
+        mutableSubtitle.value = ""
         fileUri = uri
         this.parts = parts
     }
 
-    fun onFileValidated(validationResult: InnoValidationResult) {
+    fun validateSelection(service: ExtractService) {
+        val selected = fileUri ?: return
+        validationJob?.cancel()
+        validationJob = viewModelScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) { service.check(selected) }
+                onFileValidated(result)
+                if (!result.isValid) {
+                    mutableValidationError.value = getApplication<Application>().getString(
+                        R.string.this_file_is_not_a_valid_inno_setup_installer_and_cannot_be_extracted_using_this_application
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(LOG_TAG, "Could not read installer", e)
+                onFileValidated(InnoValidationResult(false, -1, byteArrayOf(), byteArrayOf()))
+                mutableValidationError.value = e.localizedMessage
+                    ?: getApplication<Application>().getString(R.string.could_not_open_installer)
+            }
+        }
+    }
+
+    fun clearValidationError() {
+        mutableValidationError.value = null
+    }
+
+    private fun onFileValidated(validationResult: InnoValidationResult) {
         gogUpdateJob?.cancel("Got new validation result.")
         mutableGogGame.value = null
         mutableValidationResult.value = validationResult
@@ -132,6 +172,8 @@ class ExtractionViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun reset() {
+        validationJob?.cancel()
+        mutableValidationError.value = null
         mutableCanRetry.value = false
         fileUri = null
         parts = emptyList()

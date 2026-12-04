@@ -20,7 +20,12 @@ class FileValidationErrorFragment : DialogFragment() {
         return activity?.let {
             // Use the Builder class for convenient dialog construction
             val builder = AlertDialog.Builder(it)
-            builder.setView(R.layout.fragment_error)
+            val detail = arguments?.getString("detail")
+            if (detail == null) {
+                builder.setView(R.layout.fragment_error)
+            } else {
+                builder.setTitle(R.string.could_not_open_installer).setMessage(detail)
+            }
             builder.setPositiveButton(getString(R.string.help)) { _, _ ->
                 val url =
                     "https://github.com/alanwoolley/innoextract-android/wiki/Help:-My-Inno-Setup-installer-cannot-be-extracted"
@@ -34,4 +39,9 @@ class FileValidationErrorFragment : DialogFragment() {
         } ?: throw IllegalStateException("Activity cannot be null")
     }
 
+    companion object {
+        fun withDetail(detail: String) = FileValidationErrorFragment().apply {
+            arguments = Bundle().apply { putString("detail", detail) }
+        }
+    }
 }

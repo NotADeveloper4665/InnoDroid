@@ -23,6 +23,7 @@
 #include "native_interface.hpp"
 
 #include <algorithm>
+#include <android/log.h>
 #include <boost/algorithm/string/predicate.hpp>
 #include <map>
 #include <stdexcept>
@@ -126,13 +127,25 @@ Java_uk_co_armedpineapple_innoextract_service_ExtractService_nativeCheck(
   char option[] = "--info";
   char installer[] = "./installer.exe";
   char *argv[] = {program, option, installer};
-  int result = main(3, argv);
+  int result;
+  try {
+    result = main(3, argv);
+  } catch (const std::exception &error) {
+    __android_log_print(ANDROID_LOG_ERROR, "innoextract", "Installer validation: %s", error.what());
+    auto exception = env->FindClass("java/io/IOException");
+    if (exception) env->ThrowNew(exception, "Could not read the installer metadata.");
+    return nullptr;
+  }
 
   jclass cls = env->FindClass("uk/co/armedpineapple/innoextract/service/InnoValidationResult");
+  if (!cls) return nullptr;
   jmethodID constructor = env->GetMethodID(cls, "<init>", "(ZJ[B[B)V");
+  if (!constructor) return nullptr;
   jbyteArray nameArray = env->NewByteArray(name.size());
+  if (!nameArray) return nullptr;
   env->SetByteArrayRegion(nameArray, 0, name.size(), reinterpret_cast<const jbyte *>(name.data()));
   jbyteArray versionArray = env->NewByteArray(version.size());
+  if (!versionArray) return nullptr;
   env->SetByteArrayRegion(versionArray, 0, version.size(),
                           reinterpret_cast<const jbyte *>(version.data()));
   return env->NewObject(cls, constructor, jboolean(result == 0), jlong(gogId),
