@@ -20,19 +20,33 @@ jobs:
           java-version: '17'
           distribution: temurin
           cache: gradle
+      - uses: android-actions/setup-android@v3
       - name: Install Android toolchain
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
       - name: Build installable APKs
         run: |
           chmod +x gradlew
-          ./gradlew :App:assembleDebug --stacktrace
+          ./gradlew :App:assembleDebug :App:testDebugUnitTest :Service:testDebugUnitTest :GogAPI:testDebugUnitTest --stacktrace
       - name: Verify ARM64 APK
+        shell: bash
         run: |
           apk=$(find App/build/outputs/apk/debug -name '*arm64-v8a*.apk' -print -quit)
           test -n "$apk"
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$apk"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
-          unzip -l "$apk" | grep 'lib/arm64-v8a/libinnoextract.so'
+          native_dir=$(mktemp -d)
+          unzip -q "$apk" 'lib/arm64-v8a/*.so' -d "$native_dir"
+          test -f "$native_dir/lib/arm64-v8a/libinnoextract.so"
+          for library in "$native_dir"/lib/arm64-v8a/*.so; do
+            readelf -lW "$library" | python3 -c '
+          import sys
+          segments = [line.split() for line in sys.stdin if line.lstrip().startswith("LOAD ")]
+          if not segments or any(int(s[-1], 16) < 16384 or
+                                 (int(s[1], 16) - int(s[2], 16)) % 16384
+                                 for s in segments):
+              sys.exit(f"Invalid 16 KB ELF alignment in {sys.argv[1]}")
+          ' "$library"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: APK
