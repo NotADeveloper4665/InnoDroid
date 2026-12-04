@@ -24,6 +24,7 @@
 
 #ifdef __ANDROID__
 #include <android/log.h>
+#include "native_interface.hpp"
 #endif
 
 #include "util/console.hpp"
@@ -39,6 +40,7 @@ logger::~logger() {
 	int priority = ANDROID_LOG_INFO;
 	if(level == Error) {
 		priority = ANDROID_LOG_ERROR;
+		reportExtractionError(buffer.str());
 	} else if(level == Warning) {
 		priority = ANDROID_LOG_WARN;
 	} else if(level == Debug) {

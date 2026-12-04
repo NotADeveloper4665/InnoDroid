@@ -54,12 +54,7 @@ class ProgressFragment : androidx.fragment.app.Fragment() {
         if (!isAdded) {
             return
         }
-        val percentView = binding.progressText
-        val returnButton = binding.returnButton
-        activity?.runOnUiThread {
-            percentView.text = getString(R.string.failed)
-            returnButton.visibility = View.VISIBLE
-        }
+        binding.returnButton.visibility = View.VISIBLE
     }
 
     override fun onCreateView(

@@ -48,14 +48,15 @@ jobs:
 
           gh run download "$CI_RUN" --repo "$REPOSITORY" --name APK
           echo "$APK_SHA256  App-arm64-v8a-debug.apk" | sha256sum --check
-          apk="InnoSetupExtractor-${TAG#v}-arm64-v8a.apk"
+          apk="Innodroid-${TAG#v}-arm64-v8a.apk"
           mv App-arm64-v8a-debug.apk "$apk"
 
           cat > release-notes.md <<NOTES
           Debug-signed ARM64 development APK targeting Android SDK 36.
 
           - Select one installer EXE and its accompanying BIN files in the Android file picker.
-          - Extraction uses a foreground service, and the main controls respect system-bar insets.
+          - The foreground notification shows progress, speed and ETA, with pause, resume and cancel controls.
+          - Extraction checks available space where Android exposes it and verifies installer data before writing output.
           - CI passed Service and GogAPI unit tests, signature verification, and 16 KB APK and ELF alignment checks.
 
           Pixel 9a runtime behavior on Android 17 and end-to-end GOG Morrowind GOTY extraction still need real-device verification.
@@ -66,4 +67,4 @@ jobs:
           NOTES
 
           gh release create "$TAG" "$apk" --repo "$REPOSITORY" --target "$target" \
-            --title "Inno Setup Extractor ${TAG#v}" --prerelease --notes-file release-notes.md
+            --title "Innodroid ${TAG#v}" --prerelease --notes-file release-notes.md

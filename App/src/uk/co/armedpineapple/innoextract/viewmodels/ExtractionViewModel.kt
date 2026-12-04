@@ -2,8 +2,6 @@ package uk.co.armedpineapple.innoextract.viewmodels
 
 import android.app.Application
 import android.net.Uri
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
@@ -50,7 +48,6 @@ class ExtractionViewModel(application: Application) : AndroidViewModel(applicati
         private set
     var parts: List<Uri> = emptyList()
         private set
-    private val mainHandler = Handler(Looper.getMainLooper())
 
 
     fun onFileSelected(uri: Uri, parts: List<Uri>) {
@@ -101,20 +98,20 @@ class ExtractionViewModel(application: Application) : AndroidViewModel(applicati
 
     override fun onProgress(value: Long, max: Long, file: String) {
         val percent = if (max > 0) (100.0 * value / max).toInt() else 0
-        mainHandler.post {
-            updateProgress(percent)
-            updateStatus(getApplication<Application>().getString(R.string.extracting) + file)
-        }
+        mutableProgress.postValue(percent)
+        mutableStatus.postValue(file)
     }
 
     override fun onSuccess() = onComplete()
 
     override fun onFailure(e: Exception) {
         Log.e(LOG_TAG, "Extraction failed", e)
+        mutableStatus.value = e.localizedMessage ?: getApplication<Application>().getString(R.string.failed)
         onFail()
     }
 
     fun onComplete() {
+        mutableProgress.value = 100
         mutableIsComplete.value = true
     }
 

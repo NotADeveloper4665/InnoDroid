@@ -22,6 +22,7 @@ import androidx.appcompat.content.res.AppCompatResources
 import androidx.databinding.DataBindingUtil
 import androidx.lifecycle.ViewModelProvider
 import androidx.palette.graphics.Palette
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.engine.GlideException
@@ -276,6 +277,7 @@ class MainActivity : OnFragmentInteractionListener, AppCompatActivity() {
     }
 
     private fun configureMenu() {
+        binding.toolbar.setTitle(R.string.app_name)
         val ossMenu = binding.toolbar.menu.add(getString(R.string.open_source_software))
         ossMenu.setOnMenuItemClickListener {
 
@@ -284,10 +286,15 @@ class MainActivity : OnFragmentInteractionListener, AppCompatActivity() {
         }
         val aboutMenu = binding.toolbar.menu.add(getString(R.string.about))
         aboutMenu.setOnMenuItemClickListener {
-            val url = "https://www.armedpineapple.co.uk/projects/inno-setup-extractor"
-            val i = Intent(Intent.ACTION_VIEW)
-            i.data = Uri.parse(url)
-            startActivity(i)
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.app_name)
+                .setMessage(getString(R.string.about_details, BuildConfig.VERSION_NAME))
+                .setNeutralButton(R.string.source_code) { _, _ ->
+                    startActivity(Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://github.com/NotADeveloper4665/innoextract-android")))
+                }
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
             true
         }
     }

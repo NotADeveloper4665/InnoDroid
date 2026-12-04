@@ -44,4 +44,7 @@ std::string getFileProxyPath(const jobject &proxy);
 void closeFileProxy(const jobject &proxy);
 void discardFileProxy(const jobject &proxy);
 
+void checkExtractionSpace(uint64_t total, uint64_t scratch);
+void reportExtractionError(const std::string &message);
+
 #endif

@@ -27,6 +27,7 @@
 #include <map>
 #include <stdexcept>
 #include <vector>
+#include <unistd.h>
 
 namespace {
 int installerFd = -1;
@@ -86,11 +87,15 @@ int sliceDescriptor(const std::string &filename) {
 extern "C" JNIEXPORT jint JNICALL
 Java_uk_co_armedpineapple_innoextract_service_ExtractService_nativeExtract(
     JNIEnv *env, jobject obj, jint fd, jstring filename, jstring target,
-    jobjectArray sliceNames, jintArray sliceFds) {
+    jobjectArray sliceNames, jintArray sliceFds, jboolean verify) {
   ExtractionScope scope;
   serviceEnv = env;
   service = obj;
   installerFd = fd;
+  if (lseek(fd, 0, SEEK_SET) < 0) {
+    reportExtractionError("The installer is not seekable. Select a copy saved on this device.");
+    return -1;
+  }
   std::string installer = "./" + utf8(env, filename);
   std::string directory = utf8(env, target);
   jsize size = env->GetArrayLength(sliceFds);
@@ -102,7 +107,7 @@ Java_uk_co_armedpineapple_innoextract_service_ExtractService_nativeExtract(
     slices.emplace(utf8(env, name), descriptors[i]);
     env->DeleteLocalRef(name);
   }
-  std::string args[] = {"innoextract", "-e", "-d", directory,
+  std::string args[] = {"innoextract", verify ? "-t" : "-e", "-d", directory,
                         "-T", "none", "-p0", "-c0", "--", installer};
   std::vector<char *> argv;
   for (auto &arg : args) argv.push_back(&arg[0]);
@@ -197,4 +202,25 @@ void updateCurrentFile(const std::string &file) {
                                value);
     serviceEnv->DeleteLocalRef(value);
   }
+}
+
+void checkExtractionSpace(uint64_t total, uint64_t scratch) {
+  if (!serviceEnv) return;
+  serviceEnv->CallVoidMethod(service, method(service, "checkExtractionSpace", "(JJ)V"),
+                             jlong(total), jlong(scratch));
+  checkOutputException();
+}
+
+void reportExtractionError(const std::string &message) {
+  if (!serviceEnv) return;
+  jbyteArray bytes = serviceEnv->NewByteArray(message.size());
+  if (!bytes) {
+    serviceEnv->ExceptionClear();
+    return;
+  }
+  serviceEnv->SetByteArrayRegion(bytes, 0, message.size(),
+                                 reinterpret_cast<const jbyte *>(message.data()));
+  serviceEnv->CallVoidMethod(service, method(service, "reportExtractionError", "([B)V"), bytes);
+  serviceEnv->DeleteLocalRef(bytes);
+  if (serviceEnv->ExceptionCheck()) serviceEnv->ExceptionClear();
 }

@@ -3,7 +3,6 @@ package uk.co.armedpineapple.innoextract.layouts
 import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.View
@@ -11,7 +10,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.appcompat.content.res.AppCompatResources
-import androidx.core.content.ContextCompat
+import com.google.android.material.color.MaterialColors
 import androidx.core.view.descendants
 import uk.co.armedpineapple.innoextract.R
 import uk.co.armedpineapple.innoextract.databinding.NumberedBoxBinding
@@ -61,31 +60,32 @@ class SelectorFrameLayout : FrameLayout {
     private fun refreshState(newState: State, animate: Boolean) {
         val alphaFrom = this.alpha
         val alphaTo: Float
-        var colorTo: Int = ContextCompat.getColor(context, R.color.secondaryColor)
-        var foregroundColor: Int = ContextCompat.getColor(context, R.color.secondaryTextColor)
+        var colorTo = MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurface)
+        var foregroundColor = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface)
         var showIcon = false
         var iconRes: Int? = null
 
         when (newState) {
             State.Active -> {
-                alphaTo = 0.8f
+                alphaTo = 0.96f
             }
 
             State.Inactive -> {
-                alphaTo = 0.05f
+                alphaTo = 0.38f
             }
 
             State.Complete -> {
-                alphaTo = 0.8f
-                colorTo = Color.rgb(200, 255, 135)
-                foregroundColor = ContextCompat.getColor(context, R.color.secondaryColor)
+                alphaTo = 0.96f
+                colorTo = MaterialColors.getColor(this, com.google.android.material.R.attr.colorSecondaryContainer)
+                foregroundColor = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSecondaryContainer)
                 showIcon = true
                 iconRes = R.drawable.check
             }
 
             State.Warning -> {
-                alphaTo = 0.8f
-                colorTo = Color.RED
+                alphaTo = 0.96f
+                colorTo = MaterialColors.getColor(this, com.google.android.material.R.attr.colorErrorContainer)
+                foregroundColor = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnErrorContainer)
                 showIcon = true
                 iconRes = R.drawable.ic_not_allowed
             }
@@ -105,8 +105,11 @@ class SelectorFrameLayout : FrameLayout {
         binding.outerImage.backgroundTintList = ColorStateList.valueOf(colorTo)
         binding.innerImage.imageTintList = ColorStateList.valueOf(colorTo)
 
+        binding.numberView.setTextColor(foregroundColor)
+        binding.statusImage.imageTintList = ColorStateList.valueOf(foregroundColor)
         contentView?.descendants?.let {
             for (view in it) {
+                if (view is android.widget.Button) view.isEnabled = newState != State.Inactive
                 if (view.tag == "recolor" && view is TextView) {
                     view.setTextColor(foregroundColor)
                 }

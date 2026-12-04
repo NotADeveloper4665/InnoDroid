@@ -19,7 +19,7 @@
             android:id="@+id/backgroundImg"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="@color/secondaryDarkColor"
+            android:background="?attr/colorSurface"
             android:contentDescription="Background Image"
             android:scaleType="centerCrop"
             app:layout_constraintBottom_toBottomOf="parent"
@@ -53,7 +53,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@{vm.title}"
-                android:textColor="@color/secondaryLightColor"
+                android:textColor="?attr/colorOnSurface"
                 android:textSize="32sp"
                 android:gravity="center_horizontal"
                 tools:layout_editor_absoluteX="83dp"
@@ -64,7 +64,7 @@
                 android:id="@+id/subtitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textColor="@color/secondaryLightColor"
+                android:textColor="?attr/colorOnSurface"
                 android:textSize="16sp"
                 android:gravity="center_horizontal"
                 tools:layout_editor_absoluteX="135dp"
@@ -102,7 +102,7 @@
                     tools:layout_conversion_absoluteWidth="411dp" />
             </androidx.core.widget.NestedScrollView>
 
-            <androidx.appcompat.widget.Toolbar
+            <com.google.android.material.appbar.MaterialToolbar
                 android:id="@+id/toolbar"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

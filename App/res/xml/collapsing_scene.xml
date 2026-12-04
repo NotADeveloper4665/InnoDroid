@@ -50,7 +50,7 @@
             android:layout_height="80dp"
             app:layout_constraintStart_toStartOf="parent"
             android:layout_marginStart="16dp"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="56dp"
             app:layout_constraintTop_toTopOf="parent"
             app:layout_editor_absoluteY="1dp" />
         <Constraint
@@ -60,7 +60,7 @@
             app:layout_constraintStart_toEndOf="@+id/icon_image"
             app:layout_editor_absoluteX="83dp"
             app:layout_constraintTop_toTopOf="parent"
-            android:layout_marginTop="16dp">
+            android:layout_marginTop="56dp">
         </Constraint>
         <Constraint
             android:id="@+id/subtitle"

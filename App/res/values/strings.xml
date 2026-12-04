@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <resources>
-    <string name="app_name">Inno Setup Extractor</string>
+    <string name="app_name">Innodroid</string>
     <string name="title_activity_log">Extract Log</string>
 
     <string name="intro_button">I Understand</string>
@@ -26,4 +26,6 @@
     <string name="extracting_simple">Extracting</string>
 
     <string name="choose_installer_parts">Select one installer EXE and its accompanying BIN files.</string>
+    <string name="about_details">Version %1$s\n\nExtracts Windows installers made with Inno Setup. Based on Inno Setup Extractor for Android by Alan Woolley and innoextract by Daniel Scharrer.</string>
+    <string name="source_code">Source code</string>
 </resources>
