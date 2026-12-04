@@ -1,0 +1,69 @@
+name: Publish Android Development Prerelease
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful Android CI run ID on develop
+        required: true
+        type: string
+      tag:
+        description: Development version tag (for example v4.2.0-alpha1)
+        required: true
+        type: string
+      sha256:
+        description: SHA-256 of the verified ARM64 APK
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPOSITORY: ${{ github.repository }}
+      CI_RUN: ${{ inputs.run_id }}
+      TAG: ${{ inputs.tag }}
+      APK_SHA256: ${{ inputs.sha256 }}
+    steps:
+      - name: Publish verified development APK
+        shell: bash
+        run: |
+          [[ "$CI_RUN" =~ ^[0-9]+$ ]]
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta|rc)[0-9]+$ ]]
+          [[ "$APK_SHA256" =~ ^[0-9a-f]{64}$ ]]
+
+          run=$(gh api "repos/$REPOSITORY/actions/runs/$CI_RUN")
+          target=$(jq -er --arg repository "$REPOSITORY" '
+            select(.conclusion == "success" and .head_branch == "develop" and
+                   .head_repository.full_name == $repository and
+                   .path == ".github/workflows/android-ci.yml" and
+                   (.event == "push" or .event == "workflow_dispatch"))
+            | .head_sha
+          ' <<< "$run")
+
+          gh run download "$CI_RUN" --repo "$REPOSITORY" --name APK
+          echo "$APK_SHA256  App-arm64-v8a-debug.apk" | sha256sum --check
+          apk="InnoSetupExtractor-${TAG#v}-arm64-v8a.apk"
+          mv App-arm64-v8a-debug.apk "$apk"
+
+          cat > release-notes.md <<NOTES
+          Debug-signed ARM64 development APK targeting Android SDK 36.
+
+          - Select one installer EXE and its accompanying BIN files in the Android file picker.
+          - Extraction uses a foreground service, and the main controls respect system-bar insets.
+          - CI passed Service and GogAPI unit tests, signature verification, and 16 KB APK and ELF alignment checks.
+
+          Pixel 9a runtime behavior on Android 17 and end-to-end GOG Morrowind GOTY extraction still need real-device verification.
+
+          [Build and verification](https://github.com/$REPOSITORY/actions/runs/$CI_RUN)
+
+          APK SHA-256: \`$APK_SHA256\`
+          NOTES
+
+          gh release create "$TAG" "$apk" --repo "$REPOSITORY" --target "$target" \
+            --title "Inno Setup Extractor ${TAG#v}" --prerelease --notes-file release-notes.md
