@@ -204,13 +204,6 @@ void updateCurrentFile(const std::string &file) {
   }
 }
 
-void checkExtractionSpace(uint64_t total, uint64_t scratch) {
-  if (!serviceEnv) return;
-  serviceEnv->CallVoidMethod(service, method(service, "checkExtractionSpace", "(JJ)V"),
-                             jlong(total), jlong(scratch));
-  checkOutputException();
-}
-
 void reportExtractionError(const std::string &message) {
   if (!serviceEnv) return;
   jbyteArray bytes = serviceEnv->NewByteArray(message.size());

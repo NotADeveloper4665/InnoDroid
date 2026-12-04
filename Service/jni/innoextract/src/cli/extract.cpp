@@ -1149,26 +1149,6 @@ void process_file(const fs::path & installer, const extract_options & o) {
 		}
 	}
 
-#ifdef __ANDROID__
-	if(o.test || o.extract) {
-		boost::uint64_t output_size = 0;
-		boost::uint64_t multipart_size = 0;
-		boost::uint64_t largest_single = 0;
-		BOOST_FOREACH(const FilesMap::value_type & item, processed.files) {
-			const processed_file & file = item.second;
-			boost::uint64_t size = file.entry().size;
-			if(!file.is_multipart()) {
-				size = info.data_entries[file.entry().location].uncompressed_size;
-				largest_single = std::max(largest_single, size);
-			} else {
-				multipart_size += size;
-			}
-			output_size += size;
-		}
-		checkExtractionSpace(output_size, multipart_size + largest_single);
-	}
-#endif
-
 	boost::scoped_ptr<stream::slice_reader> slice_reader;
 	if(o.extract || o.test) {
 		if(offsets.data_offset) {

@@ -10,11 +10,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Binder
-import android.os.Environment
-import android.os.StatFs
 import android.os.SystemClock
-import android.os.storage.StorageManager
-import android.provider.DocumentsContract
 import android.text.format.Formatter
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -54,8 +50,6 @@ class ExtractService : Service(), IExtractService {
     private var integrityMismatch = false
 
     class PreflightIntegrityException(message: String) : IOException(message)
-    private var destination: Uri? = null
-    private var outputPath: String = ""
 
     private val serviceBinder = ServiceBinder()
 
@@ -118,7 +112,6 @@ class ExtractService : Service(), IExtractService {
     ) {
         if (isBusy) throw ServiceBusyException()
         documentCache = null
-        destination = null
         doExtract(toExtract, emptyList(), extractDir.absolutePath, callback, configuration)
     }
 
@@ -134,7 +127,6 @@ class ExtractService : Service(), IExtractService {
         if (isBusy) throw ServiceBusyException()
         val root = DocumentFile.fromTreeUri(this, extractDir)
             ?: throw IOException("Could not access the destination directory")
-        destination = extractDir
         documentCache = DocumentFileCache(root)
         doExtract(toExtract, parts, "/", callback, configuration, verifyInstaller)
     }
@@ -161,7 +153,6 @@ class ExtractService : Service(), IExtractService {
         currentFile = null
         failureMessage = null
         integrityMismatch = false
-        outputPath = output
         synchronized(controls) {
             paused = false
             cancelled = false
@@ -361,40 +352,6 @@ class ExtractService : Service(), IExtractService {
             failureMessage = if (error.contains("could not open slice")) {
                 getString(R.string.missing_installer_parts, error)
             } else error
-        }
-    }
-
-    @Keep
-    fun checkExtractionSpace(total: Long, scratch: Long) {
-        checkpoint()
-        val target = destination
-        val volumeId = if (target?.authority == "com.android.externalstorage.documents") {
-            DocumentsContract.getTreeDocumentId(target).substringBefore(':')
-        } else null
-        val primary = volumeId.equals("primary", ignoreCase = true)
-        val volume = if (volumeId != null && !primary && Build.VERSION.SDK_INT >= 30) {
-            getSystemService(StorageManager::class.java).storageVolumes
-                .firstOrNull { it.uuid.equals(volumeId, ignoreCase = true) }?.directory
-        } else null
-
-        // Primary emulated storage and the app's temporary directory share internal storage.
-        val insufficient = when {
-            target == null -> {
-                val parent = generateSequence(File(outputPath)) { it.parentFile }.firstOrNull { it.exists() }
-                parent != null && StatFs(parent.path).availableBytes < total
-            }
-            primary && Environment.isExternalStorageEmulated() -> {
-                val free = StatFs(temporaryRoot.path).availableBytes
-                scratch > free || total > free - scratch
-            }
-            else -> StatFs(temporaryRoot.path).availableBytes < scratch ||
-                (volume != null && StatFs(volume.path).availableBytes < total)
-        }
-        if (insufficient) {
-            val size = Formatter.formatFileSize(this, total)
-            val message = getString(R.string.insufficient_storage, size)
-            failureMessage = message
-            throw IOException(message)
         }
     }
 

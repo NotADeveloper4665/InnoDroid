@@ -7,7 +7,7 @@ Innodroid
 
 Innodroid is a fork of [Inno Setup Extractor for Android](https://github.com/alanwoolley/innoextract-android) by Alan Woolley, based on [innoextract](https://constexpr.org/innoextract/) by Daniel Scharrer.
 
-Select the installer EXE and all matching BIN files in the file picker. Innodroid checks readable storage capacity and runs the installer’s integrity checks before creating output. The foreground notification shows progress, speed and estimated time, with pause, resume and cancel controls.
+Select the installer EXE and all matching BIN files in the file picker. Innodroid runs the installer’s integrity checks before creating output. The foreground notification shows progress, speed and estimated time, with pause, resume and cancel controls.
 
 ## Download
 

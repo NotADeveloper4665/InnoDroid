@@ -56,7 +56,7 @@ jobs:
 
           - Select one installer EXE and its accompanying BIN files in the Android file picker.
           - The foreground notification shows progress, speed and ETA, with pause, resume and cancel controls.
-          - Extraction checks available space where Android exposes it and verifies installer data before writing output.
+          - Innodroid verifies installer data before writing output.
           - CI passed Service and GogAPI unit tests, signature verification, and 16 KB APK and ELF alignment checks.
 
           Pixel 9a runtime behavior on Android 17 and end-to-end GOG Morrowind GOTY extraction still need real-device verification.

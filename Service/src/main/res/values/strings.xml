@@ -18,7 +18,6 @@
     <string name="checking_installer">Checking installer…</string>
     <string name="integrity_failed">The installer did not pass its integrity check.</string>
     <string name="missing_installer_parts">Select the installer EXE and all its accompanying BIN files. %1$s</string>
-    <string name="insufficient_storage">Not enough free space. The extracted files need %1$s, plus temporary space for document destinations.</string>
     <string name="extraction_paused">Extraction paused</string>
     <string name="extraction_pause">Pause</string>
     <string name="extraction_resume">Resume</string>
