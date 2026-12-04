@@ -5,7 +5,7 @@ Innodroid
 
 [![Build Status](https://github.com/NotADeveloper4665/InnoDroid/actions/workflows/android-ci.yml/badge.svg)](https://github.com/NotADeveloper4665/InnoDroid/actions/workflows/android-ci.yml)
 
-## Download the newest alpha
+## Download the device-tested alpha
 
 **[Download Innodroid 4.2.0-alpha8 for ARM64](https://github.com/NotADeveloper4665/InnoDroid/releases/download/v4.2.0-alpha8/Innodroid-4.2.0-alpha8-arm64-v8a.apk)** · [Release notes](https://github.com/NotADeveloper4665/InnoDroid/releases/tag/v4.2.0-alpha8)
 

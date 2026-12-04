@@ -1,6 +1,7 @@
 package uk.co.armedpineapple.innoextract
 
 import android.app.Application
+import com.google.android.material.color.DynamicColors
 
 abstract class BaseApplication : Application() {
 
@@ -15,6 +16,7 @@ class AndroidApplication : BaseApplication() {
 
     override fun onCreate() {
         super.onCreate()
+        DynamicColors.applyToActivitiesIfAvailable(this)
         val component = initDaggerComponent()
         component.inject(this)
         this.component = component

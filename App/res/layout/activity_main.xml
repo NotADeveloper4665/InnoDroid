@@ -11,6 +11,7 @@
 
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:background="?attr/colorSurface"
         android:orientation="vertical"
         app:layout_constraintHeight_min="10dp">
 
@@ -19,7 +20,7 @@
             android:id="@+id/backgroundImg"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="?attr/colorSurface"
+            android:alpha="0.28"
             android:contentDescription="Background Image"
             android:scaleType="centerCrop"
             app:layout_constraintBottom_toBottomOf="parent"
@@ -108,7 +109,6 @@
                 android:layout_height="wrap_content"
                 android:background="@android:color/transparent"
                 android:minHeight="?attr/actionBarSize"
-                android:theme="?attr/actionBarTheme"
                 tools:layout_editor_absoluteX="1dp" />
 
         </androidx.constraintlayout.motion.widget.MotionLayout>

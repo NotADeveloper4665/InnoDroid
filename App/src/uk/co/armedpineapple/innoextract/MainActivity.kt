@@ -4,7 +4,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
-import android.graphics.Bitmap
 import android.Manifest
 import android.net.Uri
 import android.os.Build
@@ -21,13 +20,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.databinding.DataBindingUtil
 import androidx.lifecycle.ViewModelProvider
-import androidx.palette.graphics.Palette
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.bumptech.glide.Glide
-import com.bumptech.glide.load.DataSource
-import com.bumptech.glide.load.engine.GlideException
-import com.bumptech.glide.request.RequestListener
-import com.bumptech.glide.request.target.Target
 import com.mikepenz.aboutlibraries.LibsBuilder
 import uk.co.armedpineapple.innoextract.databinding.ActivityMainBinding
 import uk.co.armedpineapple.innoextract.fragments.FileValidationErrorFragment
@@ -207,41 +201,11 @@ class MainActivity : OnFragmentInteractionListener, AppCompatActivity() {
         extractionViewModel = ViewModelProvider(this)[ExtractionViewModel::class.java]
         extractionViewModel.gogGame.observe(this) { game: GogGame? ->
             if (game != null) {
-                val background = binding.backgroundImg
-                val logo = binding.iconImage
-                Glide.with(this).asBitmap().load(game.backgroundImg.toString())
-                    .listener(object : RequestListener<Bitmap> {
-                        override fun onLoadFailed(
-                            e: GlideException?,
-                            model: Any?,
-                            target: Target<Bitmap>?,
-                            isFirstResource: Boolean
-                        ): Boolean {
-                            return true
-                        }
-
-                        override fun onResourceReady(
-                            resource: Bitmap?,
-                            model: Any?,
-                            target: Target<Bitmap>?,
-                            dataSource: DataSource?,
-                            isFirstResource: Boolean
-                        ): Boolean {
-                            resource?.let {
-                                val palette = Palette.Builder(it).generate()
-                                palette.dominantSwatch?.let { swatch ->
-                                    binding.title.setTextColor(swatch.titleTextColor)
-                                    binding.subtitle.setTextColor(swatch.bodyTextColor)
-                                }
-                            }
-
-                            return false
-                        }
-                    }).into(background)
-
-                Glide.with(this).asBitmap().load(game.logoImg.toString()).into(logo)
+                Glide.with(this).load(game.backgroundImg.toString()).into(binding.backgroundImg)
+                Glide.with(this).load(game.logoImg.toString()).into(binding.iconImage)
             } else {
-                binding.backgroundImg.setImageDrawable(null)
+                Glide.with(this).clear(binding.backgroundImg)
+                Glide.with(this).clear(binding.iconImage)
                 binding.iconImage.setImageDrawable(
                     AppCompatResources.getDrawable(
                         this, R.drawable.ic_logo
