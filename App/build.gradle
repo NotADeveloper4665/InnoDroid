@@ -4,7 +4,7 @@ apply plugin: 'kotlin-kapt'
 apply from: 'versioning.gradle'
 apply plugin: 'com.mikepenz.aboutlibraries.plugin'
 
-project.ext.version = "4.1.0-beta1"
+project.ext.version = "4.2.0-alpha1"
 
 repositories {
     maven {
@@ -44,9 +44,10 @@ dependencies {
 }
 
 android {
-    compileSdkVersion 34
+    compileSdkVersion 36
 
     namespace 'uk.co.armedpineapple.innoextract'
+    kotlinOptions { jvmTarget = '17' }
 
     buildFeatures {
         viewBinding true
@@ -54,8 +55,9 @@ android {
     }
 
     defaultConfig {
+        applicationId "uk.co.armedpineapple.innoextract.modern"
         minSdkVersion 26
-        targetSdkVersion 34
+        targetSdkVersion 36
 
         versionName project.ext.version
         versionCode buildVersionCode()
