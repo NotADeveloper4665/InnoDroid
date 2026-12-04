@@ -20,6 +20,10 @@
 
 #include "stream/slice.hpp"
 
+#ifdef __ANDROID__
+#include "native_interface.hpp"
+#endif
+
 #include <sstream>
 #include <cstring>
 #include <limits>
@@ -81,16 +85,26 @@ void slice_reader::seek(size_t slice) {
 
 bool slice_reader::open_file(const path_type & file) {
 	
+	#ifdef __ANDROID__
+	int fd = sliceDescriptor(file.filename().string());
+	if(fd < 0) {
+#else
 	if(!boost::filesystem::exists(file)) {
+#endif
 		return false;
 	}
 	
 	log_info << "Opening \"" << color::cyan << file.string() << color::reset << '"';
 	
-	ifs.close();
+	if(ifs.is_open()) ifs.close();
 	ifs.clear();
 	
+	#ifdef __ANDROID__
+	ifs.open(boost::iostreams::file_descriptor_source(fd, boost::iostreams::never_close_handle));
+	ifs.seekg(0, std::ios_base::end);
+#else
 	ifs.open(file, std::ios_base::in | std::ios_base::binary | std::ios_base::ate);
+#endif
 	if(ifs.fail()) {
 		return false;
 	}
@@ -157,6 +171,7 @@ std::string slice_reader::slice_filename(const std::string & basename, size_t sl
 	return oss.str();
 }
 
+#ifndef __ANDROID__
 bool slice_reader::open_file_case_insensitive(const path_type & dirname, const path_type & filename) {
 	
 	boost::filesystem::directory_iterator end;
@@ -170,11 +185,13 @@ bool slice_reader::open_file_case_insensitive(const path_type & dirname, const p
 	return false;
 }
 
+#endif
+
 void slice_reader::open(size_t slice) {
 	
 	current_slice = slice;
 	is = &ifs;
-	ifs.close();
+	if(ifs.is_open()) ifs.close();
 	
 	path_type slice_file = slice_filename(base_file, slice, slices_per_disk);
 	if(open_file(dir / slice_file)) {
@@ -186,6 +203,7 @@ void slice_reader::open(size_t slice) {
 		return;
 	}
 	
+	#ifndef __ANDROID__
 	if(open_file_case_insensitive(dir, slice_file)) {
 		return;
 	}
@@ -194,6 +212,7 @@ void slice_reader::open(size_t slice) {
 		return;
 	}
 	
+#endif
 	std::ostringstream oss;
 	oss << "could not open slice " << slice << ": " << slice_file;
 	if(!base_file2.empty() && slice_file2 != slice_file) {

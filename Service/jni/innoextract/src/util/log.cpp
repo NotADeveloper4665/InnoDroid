@@ -22,6 +22,10 @@
 
 #include <iostream>
 
+#ifdef __ANDROID__
+#include <android/log.h>
+#endif
+
 #include "util/console.hpp"
 
 bool logger::debug = false;
@@ -31,6 +35,17 @@ size_t logger::total_errors = 0;
 size_t logger::total_warnings = 0;
 
 logger::~logger() {
+#ifdef __ANDROID__
+	int priority = ANDROID_LOG_INFO;
+	if(level == Error) {
+		priority = ANDROID_LOG_ERROR;
+	} else if(level == Warning) {
+		priority = ANDROID_LOG_WARN;
+	} else if(level == Debug) {
+		priority = ANDROID_LOG_DEBUG;
+	}
+	__android_log_write(priority, "innoextract", buffer.str().c_str());
+#endif
 	
 	color::shell_command previous = color::current;
 	progress::clear();

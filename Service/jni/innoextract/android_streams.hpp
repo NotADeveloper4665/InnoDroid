@@ -33,13 +33,13 @@ public:
 
     ~android_ofstream() {
         delete (stream_);
-        stream_ = nullptr;
+        if (fileProxy_) discardFileProxy(fileProxy_);
     }
 
 private:
-    boost::filesystem::fstream *stream_;
+    boost::filesystem::fstream *stream_ = nullptr;
     std::string path_;
-    jobject fileProxy_;
+    jobject fileProxy_ = nullptr;
 };
 
 #endif //INNOEXTRACT_ANDROID_SERVICE_JNI_INNOEXTRACT_ANDROID_STREAMS_HPP_

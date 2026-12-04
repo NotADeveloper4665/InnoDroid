@@ -25,4 +25,5 @@
     <string name="extracting">"Extracting: "</string>
     <string name="extracting_simple">Extracting</string>
 
+    <string name="choose_installer_parts">Select one installer EXE and its accompanying BIN files.</string>
 </resources>

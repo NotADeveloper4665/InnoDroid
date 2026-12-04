@@ -23,10 +23,15 @@
 #ifndef NATIVE_INTERFACE_H_
 #define NATIVE_INTERFACE_H_
 
+#include <cstdint>
 #include <string>
-#include "jni.h"
+#include <jni.h>
+
 
 int main(int argc, char * argv[]);
+
+int installerDescriptor();
+int sliceDescriptor(const std::string &filename);
 
 void updateGogId(const std::string& newId);
 void updateName(const std::string& newName);
@@ -37,14 +42,6 @@ void updateCurrentFile(const std::string& currentFile);
 jobject getOutputFile(const std::string &path);
 std::string getFileProxyPath(const jobject &proxy);
 void closeFileProxy(const jobject &proxy);
-
-extern "C" void Java_uk_co_armedpineapple_innoextract_service_ExtractService_nativePrepare(
-		JNIEnv *env, jobject obj);
-
-extern "C" jobject Java_uk_co_armedpineapple_innoextract_service_ExtractService_nativeCheck(
-        JNIEnv* env, jobject obj, jint toExtractObj);
-
-extern "C" int Java_uk_co_armedpineapple_innoextract_service_ExtractService_nativeExtract(
-		JNIEnv* env, jobject obj, jint toExtractFd, jstring extractDirObj);
+void discardFileProxy(const jobject &proxy);
 
 #endif

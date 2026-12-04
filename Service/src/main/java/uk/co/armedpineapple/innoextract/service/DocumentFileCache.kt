@@ -1,6 +1,6 @@
 package uk.co.armedpineapple.innoextract.service
 
-import com.lazygeniouz.dfc.file.DocumentFileCompat
+import androidx.documentfile.provider.DocumentFile
 import java.io.IOException
 
 
@@ -9,8 +9,8 @@ import java.io.IOException
  *
  * @param rootDocument The root DocumentFile representing the starting point of the file tree.
  */
-class DocumentFileCache(private val rootDocument: DocumentFileCompat) {
-    private val cache: MutableMap<String, DocumentFileCompat> = mutableMapOf()
+class DocumentFileCache(private val rootDocument: DocumentFile) {
+    private val cache: MutableMap<String, DocumentFile> = mutableMapOf()
 
     /**
      * Retrieves the directory from the cache if it exists, or creates and caches it if not.
@@ -18,9 +18,9 @@ class DocumentFileCache(private val rootDocument: DocumentFileCompat) {
      * @param path The path of the directory.
      * @return The DocumentFile representing the directory.
      */
-    fun getDirectory(path: String): DocumentFileCompat {
+    fun getDirectory(path: String): DocumentFile {
         val cachedDir = cache[path]
-        return if (cachedDir != null && cachedDir.exists() && cachedDir.isDirectory()) {
+        return if (cachedDir != null && cachedDir.exists() && cachedDir.isDirectory) {
             cachedDir
         } else {
             val directory = createOrResolveDirectory(path)
@@ -35,22 +35,24 @@ class DocumentFileCache(private val rootDocument: DocumentFileCompat) {
      * @param path The path of the directory.
      * @return The DocumentFile representing the directory.
      */
-    private fun createOrResolveDirectory(path: String): DocumentFileCompat {
+    private fun createOrResolveDirectory(path: String): DocumentFile {
         val pathComponents = path.split("/").filterNot { it.isEmpty() }
         var documentDir = rootDocument
 
+        var relativePath = ""
         pathComponents.forEach { dirComponent ->
-            val cachedDir = cache[dirComponent]
-            if (cachedDir != null && cachedDir.exists() && cachedDir.isDirectory()) {
+            relativePath += "/$dirComponent"
+            val cachedDir = cache[relativePath]
+            if (cachedDir != null && cachedDir.exists() && cachedDir.isDirectory) {
                 documentDir = cachedDir
             } else {
                 val newDir = documentDir.listFiles()
-                    .firstOrNull { it.isDirectory() && it.name == dirComponent }
+                    .firstOrNull { it.isDirectory && it.name == dirComponent }
 
                 documentDir = newDir ?: documentDir.createDirectory(dirComponent)
                         ?: throw IOException("Could not create directory.")
 
-                cache[dirComponent] = documentDir
+                cache[relativePath] = documentDir
             }
         }
 

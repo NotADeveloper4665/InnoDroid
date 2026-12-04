@@ -1,9 +1,11 @@
 #include "android_streams.hpp"
 
+#include <stdexcept>
+
 void android_ofstream::open(const boost::filesystem::path &p, std::ios_base::openmode mode) {
     fileProxy_ = getOutputFile(p.string());
     path_ = getFileProxyPath(fileProxy_);
-    stream_ = new boost::filesystem::fstream(path_);
+    stream_ = new boost::filesystem::fstream(path_, mode);
 }
 
 bool android_ofstream::is_open() {
@@ -33,7 +35,10 @@ void android_ofstream::flush() {
 
 void android_ofstream::close() {
     stream_->close();
-    closeFileProxy(fileProxy_);
+    if (stream_->fail()) throw std::runtime_error("Could not write extracted output");
+    jobject proxy = fileProxy_;
+    fileProxy_ = nullptr;
+    closeFileProxy(proxy);
 }
 
 bool android_ofstream::eof() {

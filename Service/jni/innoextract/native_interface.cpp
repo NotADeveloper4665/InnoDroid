@@ -20,261 +20,181 @@
  * WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-#include <jni.h>
-#include <unistd.h>
-#include <cstdio>
-#include <cstdlib>
-#include <android/log.h>
 #include "native_interface.hpp"
-#include <pthread.h>
-#include <sstream>
-#include <codecvt>
 
-#define LOGI(...) __android_log_write(2,"innoextract", __VA_ARGS__)
+#include <algorithm>
+#include <boost/algorithm/string/predicate.hpp>
+#include <map>
+#include <stdexcept>
+#include <vector>
 
-JavaVM *jvm;
-
-int filedes_stdout[2], filedes_stderr[2];
-FILE *inputFile_stdout, *inputFile_stderr;
-pthread_t readThread_stdout, readThread_stderr;
-
-jclass serviceCls;
-jobject serviceObj;
-jclass fileProxyCls;
-
-std::stringstream outStream;
-std::stringstream errStream;
-
+namespace {
+int installerFd = -1;
+std::map<std::string, int> slices;
+JNIEnv *serviceEnv = nullptr;
+jobject service = nullptr;
 long gogId;
 std::string name;
 std::string version;
 
-typedef struct {
-  FILE *inputFile;
-  int streamNumber;
-
-} thread_data;
-
-extern "C" int Java_uk_co_armedpineapple_innoextract_service_ExtractService_nativeExtract(
-    JNIEnv *env, jobject obj, jint toExtractFd, jstring extractDirObj) {
-
-  // Get parameters
-
-  int fd = (int) toExtractFd;
-
-  if (fd == 0) {
-    LOGI("Extract file path is null");
-    return -1;
+struct ExtractionScope {
+  ~ExtractionScope() {
+    installerFd = -1;
+    slices.clear();
+    serviceEnv = nullptr;
+    service = nullptr;
   }
+};
 
-  std::string fdStr = std::to_string(fd);
-  const char *extractDir = env->GetStringUTFChars(extractDirObj, nullptr);
-
-  if (extractDir == nullptr) {
-    LOGI("Extract target dir is null");
-    return -1;
-  }
-
-  char *args[9];
-  args[0] = (char *) "Extractor";
-  args[1] = (char *) "-e";
-  args[2] = (char *) fdStr.c_str();
-  args[3] = (char *) "-d";
-  args[4] = (char *) extractDir;
-  args[5] = (char *) "-T";
-  args[6] = (char *) "none";
-  args[7] = (char *) "-p0";
-  args[8] = (char *) "-c0";
-
-  int out = main(9, (char **) args);
-  fflush(stdout);
-  fflush(stderr);
-
-  // Release strings
-  env->ReleaseStringUTFChars(extractDirObj, extractDir);
-
-  usleep(1000);
-  return out;
+std::string utf8(JNIEnv *env, jstring value) {
+  const char *chars = env->GetStringUTFChars(value, nullptr);
+  if (!chars) return {};
+  std::string result(chars);
+  env->ReleaseStringUTFChars(value, chars);
+  return result;
 }
 
-extern "C" jobject Java_uk_co_armedpineapple_innoextract_service_ExtractService_nativeCheck(
-    JNIEnv *env, jobject obj, jint toExtractObj) {
-  // Get parameters
+jmethodID method(jobject object, const char *name, const char *signature) {
+  jclass cls = serviceEnv->GetObjectClass(object);
+  jmethodID result = serviceEnv->GetMethodID(cls, name, signature);
+  serviceEnv->DeleteLocalRef(cls);
+  return result;
+}
 
-  int fd = (int) toExtractObj;
+void checkOutputException() {
+  if (serviceEnv->ExceptionCheck()) {
+    serviceEnv->ExceptionDescribe();
+    serviceEnv->ExceptionClear();
+    throw std::runtime_error("Android could not write extracted output");
+  }
+}
+}
 
+int installerDescriptor() {
+  return installerFd;
+}
+
+int sliceDescriptor(const std::string &filename) {
+  auto exact = slices.find(filename);
+  if (exact != slices.end()) return exact->second;
+  auto match = std::find_if(slices.begin(), slices.end(), [&](const auto &entry) {
+    return boost::iequals(entry.first, filename);
+  });
+  return match == slices.end() ? -1 : match->second;
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_uk_co_armedpineapple_innoextract_service_ExtractService_nativeExtract(
+    JNIEnv *env, jobject obj, jint fd, jstring filename, jstring target,
+    jobjectArray sliceNames, jintArray sliceFds) {
+  ExtractionScope scope;
+  serviceEnv = env;
+  service = obj;
+  installerFd = fd;
+  std::string installer = "./" + utf8(env, filename);
+  std::string directory = utf8(env, target);
+  jsize size = env->GetArrayLength(sliceFds);
+  if (size != env->GetArrayLength(sliceNames)) return -1;
+  std::vector<jint> descriptors(size);
+  if (size) env->GetIntArrayRegion(sliceFds, 0, size, descriptors.data());
+  for (jsize i = 0; i < size; ++i) {
+    auto name = static_cast<jstring>(env->GetObjectArrayElement(sliceNames, i));
+    slices.emplace(utf8(env, name), descriptors[i]);
+    env->DeleteLocalRef(name);
+  }
+  std::string args[] = {"innoextract", "-e", "-d", directory,
+                        "-T", "none", "-p0", "-c0", "--", installer};
+  std::vector<char *> argv;
+  for (auto &arg : args) argv.push_back(&arg[0]);
+  return main(argv.size(), argv.data());
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_uk_co_armedpineapple_innoextract_service_ExtractService_nativeCheck(
+    JNIEnv *env, jobject obj, jint fd) {
+  ExtractionScope scope;
+  installerFd = fd;
   gogId = -1;
-  version = "";
-  name = "";
-  int out = -1;
+  version.clear();
+  name.clear();
+  char program[] = "innoextract";
+  char option[] = "--info";
+  char installer[] = "./installer.exe";
+  char *argv[] = {program, option, installer};
+  int result = main(3, argv);
 
-  if (fd == 0) {
-    LOGI("Extract file path is null");
-  } else {
-    std::string fdStr = std::to_string(fd);
-    char *args[3];
-    args[0] = (char *) "Extractor";
-    args[1] = (char *) "--info";
-    args[2] = (char *) fdStr.c_str();
-
-    out = main(3, (char **) args);
-    fflush(stdout);
-    fflush(stderr);
-  }
-
-  jclass outCls = env->FindClass("uk/co/armedpineapple/innoextract/service/InnoValidationResult");
-  jmethodID constructor = env->GetMethodID(outCls, "<init>", "(ZJ[B[B)V");
-
+  jclass cls = env->FindClass("uk/co/armedpineapple/innoextract/service/InnoValidationResult");
+  jmethodID constructor = env->GetMethodID(cls, "<init>", "(ZJ[B[B)V");
   jbyteArray nameArray = env->NewByteArray(name.size());
-  env->SetByteArrayRegion(nameArray,0,name.size(), (const jbyte*) name.c_str());
-
+  env->SetByteArrayRegion(nameArray, 0, name.size(), reinterpret_cast<const jbyte *>(name.data()));
   jbyteArray versionArray = env->NewByteArray(version.size());
-  env->SetByteArrayRegion(versionArray,0,version.size(), (const jbyte*) version.c_str());
-
-  jobject outObj = env->NewObject(outCls, constructor, (out == 0), (jlong) gogId, nameArray, versionArray);
-  return outObj;
-}
-
-void *readchar(void *data) {
-
-  JNIEnv *env;
-
-  auto *td = (thread_data *) data;
-
-  char c;
-  while ((c = fgetc(td->inputFile))) {
-    std::stringstream *stream;
-    if (td->streamNumber == 1) {
-      stream = &outStream;
-
-    } else if (td->streamNumber == 2) {
-      stream = &errStream;
-    }
-
-    *stream << c;
-
-    if (c == '\n') {
-
-      // Attach thread
-      jvm->AttachCurrentThread(&env, nullptr);
-      jmethodID mid = env->GetMethodID(serviceCls, "gotString",
-                                       "(Ljava/lang/String;I)V");
-
-      if (env->ExceptionCheck()) {
-        env->ExceptionDescribe();
-        env->ExceptionClear();
-      }
-
-      if (mid == nullptr) {
-        LOGI("Method is null");
-      }
-
-      std::string newStr = stream->str();
-      stream->str("");
-      jstring toSend = env->NewStringUTF(newStr.c_str());
-      env->CallVoidMethod(serviceObj, mid, toSend, td->streamNumber);
-      env->DeleteLocalRef(toSend);
-    }
-  }
-
-  pthread_exit(nullptr);
-}
-
-extern "C" void Java_uk_co_armedpineapple_innoextract_service_ExtractService_nativePrepare(
-    JNIEnv *env, jobject obj) {
-  env->GetJavaVM(&jvm);
-  jclass cls = env->GetObjectClass(obj);
-
-  serviceCls = (jclass) env->NewGlobalRef(cls);
-  serviceObj = (jobject) env->NewGlobalRef(obj);
-  fileProxyCls = static_cast<jclass>(env->NewGlobalRef(env->FindClass(
-      "uk/co/armedpineapple/innoextract/service/OutputFile")));
-
-  setvbuf(stdout, 0, _IOLBF, 0);
-  setvbuf(stderr, 0, _IONBF, 0);
-
-  pipe(filedes_stdout);
-  pipe(filedes_stderr);
-
-  dup2(filedes_stdout[1], STDOUT_FILENO);
-  dup2(filedes_stderr[1], STDERR_FILENO);
-
-  inputFile_stdout = fdopen(filedes_stdout[0], "r");
-  inputFile_stderr = fdopen(filedes_stderr[0], "r");
-
-  auto *outdata = (thread_data *) malloc(sizeof(thread_data));
-  outdata->inputFile = inputFile_stdout;
-  outdata->streamNumber = STDOUT_FILENO;
-
-  auto *errdata = (thread_data *) malloc(sizeof(thread_data));
-  errdata->inputFile = inputFile_stderr;
-  errdata->streamNumber = STDERR_FILENO;
-
-  pthread_create(&readThread_stdout, nullptr, readchar, (void *) outdata);
-  pthread_create(&readThread_stderr, nullptr, readchar, (void *) errdata);
+  env->SetByteArrayRegion(versionArray, 0, version.size(),
+                          reinterpret_cast<const jbyte *>(version.data()));
+  return env->NewObject(cls, constructor, jboolean(result == 0), jlong(gogId),
+                        nameArray, versionArray);
 }
 
 jobject getOutputFile(const std::string &path) {
-  JNIEnv *env;
-  jvm->AttachCurrentThread(&env, nullptr);
-  jmethodID mid = env->GetMethodID(serviceCls,
-                                   "newFile",
-                                   "([B)Luk/co/armedpineapple/innoextract/service/OutputFile;");
-  jbyteArray arr = env->NewByteArray(path.length());
-  env->SetByteArrayRegion(arr, 0, path.length(), (jbyte *) path.c_str());
-
-  jobject fileProxy = env->CallObjectMethod(serviceObj, mid, arr);
-  env->DeleteLocalRef(arr);
-  return env->NewGlobalRef(fileProxy);
+  jmethodID create = method(service, "newFile",
+                            "([B)Luk/co/armedpineapple/innoextract/service/OutputFile;");
+  jbyteArray bytes = serviceEnv->NewByteArray(path.size());
+  serviceEnv->SetByteArrayRegion(bytes, 0, path.size(),
+                                 reinterpret_cast<const jbyte *>(path.data()));
+  jobject file = serviceEnv->CallObjectMethod(service, create, bytes);
+  serviceEnv->DeleteLocalRef(bytes);
+  checkOutputException();
+  return file;
 }
 
-void closeFileProxy(const jobject &proxy) {
-  JNIEnv *env;
-  jvm->AttachCurrentThread(&env, nullptr);
-  jmethodID mid = env->GetMethodID(fileProxyCls, "close", "()V");
-  env->CallVoidMethod(const_cast<jobject>(proxy), mid);
+void closeFileProxy(const jobject &file) {
+  serviceEnv->CallVoidMethod(file, method(file, "close", "()V"));
+  serviceEnv->DeleteLocalRef(file);
+  checkOutputException();
 }
 
-std::string getFileProxyPath(const jobject &proxy) {
-  JNIEnv *env;
-  jvm->AttachCurrentThread(&env, nullptr);
-  jmethodID mid = env->GetMethodID(fileProxyCls, "getPathUtf8", "()[B");
-  auto result = (jbyteArray) env->CallObjectMethod(const_cast<jobject>(proxy), mid);
-  int len = env->GetArrayLength(result);
-  std::string buff(len, 0);
-  env->GetByteArrayRegion(result, 0, len,
-                          const_cast<jbyte *>(reinterpret_cast<const jbyte *>(buff.data())));
-  return buff;
+void discardFileProxy(const jobject &file) {
+  jmethodID discard = method(service, "discardOutputFile",
+                             "(Luk/co/armedpineapple/innoextract/service/OutputFile;)V");
+  serviceEnv->CallVoidMethod(service, discard, file);
+  serviceEnv->DeleteLocalRef(file);
+  if (serviceEnv->ExceptionCheck()) serviceEnv->ExceptionClear();
 }
 
-void updateGogId(const std::string& newId) {
-  gogId = std::stol(newId);
+std::string getFileProxyPath(const jobject &file) {
+  auto bytes = static_cast<jbyteArray>(
+      serviceEnv->CallObjectMethod(file, method(file, "getPathUtf8", "()[B")));
+  checkOutputException();
+  std::string result(serviceEnv->GetArrayLength(bytes), '\0');
+  serviceEnv->GetByteArrayRegion(bytes, 0, result.size(), reinterpret_cast<jbyte *>(&result[0]));
+  serviceEnv->DeleteLocalRef(bytes);
+  return result;
 }
 
-void updateName(const std::string& newName) {
-  name = newName;
+void updateGogId(const std::string &id) {
+  gogId = std::stol(id);
 }
 
-void updateVersion(const std::string& newVersion) {
-  version = newVersion;
+void updateName(const std::string &value) {
+  name = value;
 }
 
-void updateProgress(const uint64_t extracted, const uint64_t total) {
-  JNIEnv *env;
-  jvm->AttachCurrentThread(&env, nullptr);
-  jmethodID mid = env->GetMethodID(serviceCls,
-                                   "updateProgress",
-                                   "(JJ)V");
-  env->CallVoidMethod(serviceObj, mid, static_cast<jlong>(extracted), static_cast<jlong>(total));
+void updateVersion(const std::string &value) {
+  version = value;
 }
 
-void updateCurrentFile(const std::string& currentFile) {
-  JNIEnv* env;
-  jvm->AttachCurrentThread(&env, nullptr);
+void updateProgress(uint64_t extracted, uint64_t total) {
+  if (serviceEnv) {
+    serviceEnv->CallVoidMethod(service, method(service, "updateProgress", "(JJ)V"),
+                               jlong(extracted), jlong(total));
+    checkOutputException();
+  }
+}
 
-  jstring jCurrentFile = env->NewStringUTF(currentFile.c_str());
-  jmethodID mid = env->GetMethodID(serviceCls, "updateCurrentFile", "(Ljava/lang/String;)V");
-  env->CallVoidMethod(serviceObj, mid, jCurrentFile);
-
-  env->DeleteLocalRef(jCurrentFile);
+void updateCurrentFile(const std::string &file) {
+  if (serviceEnv) {
+    jstring value = serviceEnv->NewStringUTF(file.c_str());
+    serviceEnv->CallVoidMethod(service, method(service, "updateCurrentFile", "(Ljava/lang/String;)V"),
+                               value);
+    serviceEnv->DeleteLocalRef(value);
+  }
 }

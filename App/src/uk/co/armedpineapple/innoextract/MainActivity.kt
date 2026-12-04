@@ -5,13 +5,17 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.graphics.Bitmap
-import android.graphics.Color
+import android.Manifest
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.util.Log
-import android.view.View
+import android.content.pm.PackageManager
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.content.res.AppCompatResources
@@ -32,33 +36,19 @@ import uk.co.armedpineapple.innoextract.fragments.ProgressFragment
 import uk.co.armedpineapple.innoextract.fragments.SelectorFragment
 import uk.co.armedpineapple.innoextract.gogapi.GogGame
 import uk.co.armedpineapple.innoextract.service.Configuration
-import uk.co.armedpineapple.innoextract.service.ExtractCallback
 import uk.co.armedpineapple.innoextract.service.ExtractService
-import uk.co.armedpineapple.innoextract.service.IExtractService
+import uk.co.armedpineapple.innoextract.service.InnoValidationResult
 import uk.co.armedpineapple.innoextract.services.FirstLaunchService
 import uk.co.armedpineapple.innoextract.viewmodels.ExtractionViewModel
 import javax.inject.Inject
 
-class MainActivity : OnFragmentInteractionListener, ExtractCallback, AppCompatActivity() {
-
-    override fun onProgress(value: Long, max: Long, file: String) {
-        val pct = (1.0f * value / max) * 100
-        runOnUiThread { extractionViewModel.updateProgress(pct.toInt()) }
-        runOnUiThread { extractionViewModel.updateStatus(getString(R.string.extracting) + file) }
-    }
-
-    override fun onSuccess() {
-        runOnUiThread { extractionViewModel.onComplete() }
-    }
-
-    override fun onFailure(e: Exception) {
-        runOnUiThread { extractionViewModel.onFail() }
-    }
+class MainActivity : OnFragmentInteractionListener, AppCompatActivity() {
 
     @Inject
     lateinit var firstLaunchService: FirstLaunchService
 
     private var isServiceBound = false
+    private var bindRequested = false
     private var connection = Connection()
     var launchIntent: Intent? = null
 
@@ -68,14 +58,15 @@ class MainActivity : OnFragmentInteractionListener, ExtractCallback, AppCompatAc
     private lateinit var extractionViewModel: ExtractionViewModel
 
     private val configuration = Configuration(
-        showOngoingNotification = false, showFinalNotification = false
+        showOngoingNotification = true, showFinalNotification = true
     )
 
-    private lateinit var extractService: IExtractService
+    private lateinit var extractService: ExtractService
 
     private var shouldShowInstructions = false
 
     private fun showProgressFragment() {
+        if (supportFragmentManager.findFragmentByTag(PROGRESS_FRAGMENT_TAG) != null) return
         val bottomFragment = supportFragmentManager.findFragmentById(R.id.bottomFragment)
 
         if (bottomFragment != null) {
@@ -115,6 +106,10 @@ class MainActivity : OnFragmentInteractionListener, ExtractCallback, AppCompatAc
             Log.d(Companion.LOG_TAG, "Service connected")
             extractService = (binder as ExtractService.ServiceBinder).service
             isServiceBound = true
+            if (extractService.isExtracting) {
+                extractService.reconnect(extractionViewModel)
+                showProgressFragment()
+            }
 
             if (launchIntent != null) {
                 val uri = launchIntent?.data
@@ -122,7 +117,6 @@ class MainActivity : OnFragmentInteractionListener, ExtractCallback, AppCompatAc
                     (supportFragmentManager.findFragmentById(R.id.bottomFragment) as? SelectorFragment)?.onNewFile(
                         uri
                     )
-                    onFileSelected()
                 }
                 launchIntent = null
             }
@@ -131,13 +125,18 @@ class MainActivity : OnFragmentInteractionListener, ExtractCallback, AppCompatAc
 
 
     override fun onFileSelected() {
-        if (!isServiceBound) {
+        if (!isServiceBound || extractService.isExtracting) {
             return
         }
 
         extractionViewModel.fileUri?.let {
-            val result = extractService.check(it)
-            extractionViewModel.onFileValidated(result, it)
+            val result = try {
+                extractService.check(it)
+            } catch (e: Exception) {
+                Log.w(LOG_TAG, "Could not read installer", e)
+                InnoValidationResult(false, -1, byteArrayOf(), byteArrayOf())
+            }
+            extractionViewModel.onFileValidated(result)
             if (!result.isValid) {
                 val errorFragment = FileValidationErrorFragment()
                 errorFragment.show(supportFragmentManager, "error")
@@ -153,34 +152,57 @@ class MainActivity : OnFragmentInteractionListener, ExtractCallback, AppCompatAc
     }
 
     override fun onExtractButtonPressed() {
-        if (!isServiceBound) {
+        if (!isServiceBound || extractService.isExtracting) {
             return
         }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+            !notificationPermissionRequested
+        ) {
+            notificationPermissionRequested = true
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATION_REQUEST)
+            return
+        }
+        startExtraction()
+    }
+
+    private var notificationPermissionRequested = false
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<String>, grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == NOTIFICATION_REQUEST) startExtraction()
+    }
+
+    private fun startExtraction() {
+        val source = extractionViewModel.fileUri ?: return
+        val target = extractionViewModel.target.value ?: return
+        if (!isServiceBound || extractService.isExtracting) return
         showProgressFragment()
         toast(getString(R.string.extracting_simple), Toast.LENGTH_SHORT)
-        extractService.extract(
-            extractionViewModel.fileUri!!, extractionViewModel.target.value!!, this, configuration
-        )
+        try {
+            extractService.extract(
+                source, extractionViewModel.parts, target, extractionViewModel, configuration
+            )
+        } catch (e: Exception) {
+            extractionViewModel.onFailure(e)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        notificationPermissionRequested = savedInstanceState?.getBoolean("notificationAsked") == true
 
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-        window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = Color.TRANSPARENT
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            window.setDecorFitsSystemWindows(false)
-        }
+        WindowCompat.setDecorFitsSystemWindows(window, false)
 
         (application as AndroidApplication).component.inject(this)
 
         Log.d(Companion.LOG_TAG, "Binding service")
         val i = Intent(this, ExtractService::class.java)
-        val serviceConnected =
+        bindRequested =
             bindService(i, connection, Context.BIND_ABOVE_CLIENT or Context.BIND_AUTO_CREATE)
-        Log.d(Companion.LOG_TAG, "Service connected? : $serviceConnected")
+        Log.d(Companion.LOG_TAG, "Service connected? : $bindRequested")
 
         extractionViewModel = ViewModelProvider(this)[ExtractionViewModel::class.java]
         extractionViewModel.gogGame.observe(this) { game: GogGame? ->
@@ -207,8 +229,10 @@ class MainActivity : OnFragmentInteractionListener, ExtractCallback, AppCompatAc
                         ): Boolean {
                             resource?.let {
                                 val palette = Palette.Builder(it).generate()
-                                binding.title.setTextColor(palette.dominantSwatch!!.titleTextColor)
-                                binding.subtitle.setTextColor(palette.dominantSwatch!!.bodyTextColor)
+                                palette.dominantSwatch?.let { swatch ->
+                                    binding.title.setTextColor(swatch.titleTextColor)
+                                    binding.subtitle.setTextColor(swatch.bodyTextColor)
+                                }
                             }
 
                             return false
@@ -231,8 +255,16 @@ class MainActivity : OnFragmentInteractionListener, ExtractCallback, AppCompatAc
         binding.vm = extractionViewModel
         _binding = binding
 
-        // Set up the selector fragment as the initial view
-        showSelectorFragment()
+        if (savedInstanceState == null) showSelectorFragment()
+        ViewCompat.setOnApplyWindowInsetsListener(binding.mainMotion) { view, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            view.updatePadding(left = bars.left, top = bars.top, right = bars.right,
+                bottom = bars.bottom)
+            insets
+        }
+        ViewCompat.requestApplyInsets(binding.mainMotion)
 
         binding.bottomFragment.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateMotion() }
         configureMenu()
@@ -288,13 +320,19 @@ class MainActivity : OnFragmentInteractionListener, ExtractCallback, AppCompatAc
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("notificationAsked", notificationPermissionRequested)
+        super.onSaveInstanceState(outState)
+    }
+
     override fun onDestroy() {
         super.onDestroy()
-        unbindService(connection)
+        if (bindRequested) unbindService(connection)
         isServiceBound = false
     }
 
     companion object {
+        private const val NOTIFICATION_REQUEST = 1
         private const val SELECTOR_FRAGMENT_TAG = "selector"
         private const val PROGRESS_FRAGMENT_TAG = "progress"
         private const val LOG_TAG = "MainActivity"

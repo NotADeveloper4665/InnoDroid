@@ -13,10 +13,9 @@ class DirectAccessFile(outputPath: String) : OutputFile {
     override val pathUtf8: ByteArray = path.toByteArray(Charsets.UTF_8)
 
     init {
-        val pathComponents = outputPath.split("/").filterNot { it.isEmpty() }
-        val directoryPath = pathComponents.dropLast(1).joinToString("/")
-        File(directoryPath).mkdirs()
-        File(path).createNewFile()
+        val file = File(path)
+        file.parentFile?.mkdirs()
+        file.createNewFile()
     }
 
     override fun close() {

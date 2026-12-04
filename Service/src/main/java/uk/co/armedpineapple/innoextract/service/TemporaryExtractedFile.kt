@@ -3,7 +3,7 @@ package uk.co.armedpineapple.innoextract.service
 import android.content.ContentResolver
 import android.util.Log
 import androidx.annotation.Keep
-import com.lazygeniouz.dfc.file.DocumentFileCompat
+import androidx.documentfile.provider.DocumentFile
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
@@ -26,16 +26,9 @@ class TemporaryExtractedFile(
     @Keep
     override val pathUtf8: ByteArray = path.toByteArray(Charsets.UTF_8)
 
-    init {
-        file.deleteOnExit()
-    }
-
     override fun close() {
         try {
             copyToOutputFile()
-        } catch (e: Exception) {
-            // Don't allow this to throw.
-            Log.e(LOG_TAG, "Error copying temporary file to target.", e)
         } finally {
             try {
                 file.delete()
@@ -46,9 +39,13 @@ class TemporaryExtractedFile(
         }
     }
 
+    internal fun discard() {
+        file.delete()
+    }
+
     private fun copyToOutputFile() {
         Log.d(LOG_TAG, "Writing to target: $path")
-        var outputFile: DocumentFileCompat
+        var outputFile: DocumentFile
         val creatingTime = measureTimeMillis { outputFile = createDocumentFile() }
         Log.d(LOG_TAG, "Creating document took $creatingTime ms")
 
@@ -71,7 +68,7 @@ class TemporaryExtractedFile(
         Log.d(LOG_TAG, "Writing document output stream took $writeTime ms")
     }
 
-    private fun createDocumentFile(): DocumentFileCompat {
+    private fun createDocumentFile(): DocumentFile {
         val pathComponents = outputPath.split("/").filterNot { it.isEmpty() }
         val directoryPath = pathComponents.dropLast(1).joinToString("/")
         val documentRoot = cache.getDirectory(directoryPath)

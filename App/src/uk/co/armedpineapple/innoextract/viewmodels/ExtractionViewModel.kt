@@ -2,6 +2,8 @@ package uk.co.armedpineapple.innoextract.viewmodels
 
 import android.app.Application
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
@@ -14,8 +16,10 @@ import kotlinx.coroutines.launch
 import uk.co.armedpineapple.innoextract.gogapi.GogGame
 import uk.co.armedpineapple.innoextract.gogapi.OkHttpGogApi
 import uk.co.armedpineapple.innoextract.service.InnoValidationResult
+import uk.co.armedpineapple.innoextract.service.ExtractCallback
+import uk.co.armedpineapple.innoextract.R
 
-class ExtractionViewModel(application: Application) : AndroidViewModel(application) {
+class ExtractionViewModel(application: Application) : AndroidViewModel(application), ExtractCallback {
 
     private val mutableGogGame: MutableLiveData<GogGame?> = MutableLiveData<GogGame?>()
     private val mutableValidationResult: MutableLiveData<InnoValidationResult?> =
@@ -43,14 +47,20 @@ class ExtractionViewModel(application: Application) : AndroidViewModel(applicati
     val isComplete: LiveData<Boolean> = mutableIsComplete
     val isError: LiveData<Boolean> = mutableIsError
     var fileUri: Uri? = null
+        private set
+    var parts: List<Uri> = emptyList()
+        private set
+    private val mainHandler = Handler(Looper.getMainLooper())
 
 
-    fun onFileSelected(uri: Uri) {
+    fun onFileSelected(uri: Uri, parts: List<Uri>) {
         fileUri = uri
+        this.parts = parts
     }
 
-    fun onFileValidated(validationResult: InnoValidationResult, uri: Uri) {
+    fun onFileValidated(validationResult: InnoValidationResult) {
         gogUpdateJob?.cancel("Got new validation result.")
+        mutableGogGame.value = null
         mutableValidationResult.value = validationResult
         if (validationResult.isValid) {
             mutableTitle.value = validationResult.title
@@ -89,6 +99,21 @@ class ExtractionViewModel(application: Application) : AndroidViewModel(applicati
         mutableStatus.value = status
     }
 
+    override fun onProgress(value: Long, max: Long, file: String) {
+        val percent = if (max > 0) (100.0 * value / max).toInt() else 0
+        mainHandler.post {
+            updateProgress(percent)
+            updateStatus(getApplication<Application>().getString(R.string.extracting) + file)
+        }
+    }
+
+    override fun onSuccess() = onComplete()
+
+    override fun onFailure(e: Exception) {
+        Log.e(LOG_TAG, "Extraction failed", e)
+        onFail()
+    }
+
     fun onComplete() {
         mutableIsComplete.value = true
     }
@@ -98,6 +123,9 @@ class ExtractionViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun reset() {
+        fileUri = null
+        parts = emptyList()
+        gogUpdateJob?.cancel()
         mutableTarget.value = null
         mutableProgress.value = 0
         mutableStatus.value = ""

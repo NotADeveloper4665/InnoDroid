@@ -32,7 +32,12 @@
 #include <boost/iostreams/concepts.hpp>
 #include <boost/filesystem/path.hpp>
 
+#ifdef __ANDROID__
+#include <boost/iostreams/device/file_descriptor.hpp>
+#include <boost/iostreams/stream.hpp>
+#else
 #include "util/fstream.hpp"
+#endif
 
 namespace stream {
 
@@ -72,7 +77,11 @@ class slice_reader : public boost::iostreams::source {
 	boost::uint32_t slice_size;    //!< Size in bytes of the currently opened slice.
 	
 	// Streams
-	util::ifstream ifs; //!< File input stream used when reading from external slices.
+#ifdef __ANDROID__
+	boost::iostreams::stream<boost::iostreams::file_descriptor_source> ifs;
+#else
+	util::ifstream ifs;
+#endif
 	std::istream * is;  //!< Input stream to read from.
 	
 	void seek(size_t slice);

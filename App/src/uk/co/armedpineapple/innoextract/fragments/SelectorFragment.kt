@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.OpenableColumns
+import android.widget.Toast
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -48,8 +50,6 @@ class SelectorFragment : androidx.fragment.app.Fragment() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         extractionViewModel = ViewModelProvider(requireActivity())[ExtractionViewModel::class.java]
-        extractionViewModel.validationResult.observe(this) { refreshStages() }
-        extractionViewModel.target.observe(this) { refreshStages() }
     }
 
     override fun onCreateView(
@@ -77,17 +77,18 @@ class SelectorFragment : androidx.fragment.app.Fragment() {
     }
 
     private fun onClickFileSelect() {
-        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
         }
 
         startActivityForResult(intent, REQUEST_PICK_FILE)
     }
 
 
-    fun onNewFile(file: Uri) {
-        extractionViewModel.onFileSelected(file)
+    fun onNewFile(file: Uri, parts: List<Uri> = emptyList()) {
+        extractionViewModel.onFileSelected(file, parts)
         fragmentInteractionListener?.onFileSelected()
     }
 
@@ -95,9 +96,22 @@ class SelectorFragment : androidx.fragment.app.Fragment() {
         when (requestCode) {
             REQUEST_PICK_FILE -> {
                 if (resultCode == RESULT_OK) {
-                    val file: Uri? = data?.data
-                    if (file != null) {
-                        onNewFile(file)
+                    val clip = data?.clipData
+                    val files = if (clip != null) {
+                        (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }.distinct()
+                    } else listOfNotNull(data?.data)
+                    if (files.size == 1) {
+                        onNewFile(files.first())
+                    } else if (files.isNotEmpty()) {
+                        val named = files.associateWith { displayName(it) }
+                        val installers = named.filterValues { it?.endsWith(".exe", true) == true }
+                        val parts = named.filterValues { it?.endsWith(".bin", true) == true }
+                        if (installers.size == 1 && parts.size + 1 == files.size) {
+                            onNewFile(installers.keys.single(), parts.keys.toList())
+                        } else {
+                            Toast.makeText(requireContext(), R.string.choose_installer_parts,
+                                Toast.LENGTH_LONG).show()
+                        }
                     }
                 }
             }
@@ -113,8 +127,15 @@ class SelectorFragment : androidx.fragment.app.Fragment() {
         }
     }
 
+    private fun displayName(uri: Uri): String? =
+        requireContext().contentResolver.query(
+            uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+        )?.use { if (it.moveToFirst()) it.getString(0) else null }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        extractionViewModel.validationResult.observe(viewLifecycleOwner) { refreshStages() }
+        extractionViewModel.target.observe(viewLifecycleOwner) { refreshStages() }
         binding.chooseFileButton.setOnClickListener { onClickFileSelect() }
         binding.chooseTargetButton.setOnClickListener { onClickDirBrowser() }
         binding.extractButton.setOnClickListener { onClickExecute() }
