@@ -399,7 +399,7 @@ class ExtractService : Service(), IExtractService {
         val pathStr = String(path, Charset.forName("UTF-8"))
         val cache = documentCache
         return if (cache != null) {
-            TemporaryExtractedFile(temporaryRoot, pathStr, contentResolver, cache)
+            TemporaryExtractedFile(temporaryRoot, pathStr, contentResolver, cache, ::checkpoint)
         } else {
             DirectAccessFile(pathStr)
         }

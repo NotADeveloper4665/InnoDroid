@@ -291,7 +291,7 @@ class MainActivity : OnFragmentInteractionListener, AppCompatActivity() {
                 .setMessage(getString(R.string.about_details, BuildConfig.VERSION_NAME))
                 .setNeutralButton(R.string.source_code) { _, _ ->
                     startActivity(Intent(Intent.ACTION_VIEW,
-                        Uri.parse("https://github.com/NotADeveloper4665/innoextract-android")))
+                        Uri.parse("https://github.com/NotADeveloper4665/InnoDroid")))
                 }
                 .setPositiveButton(android.R.string.ok, null)
                 .show()

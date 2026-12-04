@@ -7,15 +7,14 @@ import androidx.documentfile.provider.DocumentFile
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
-import java.io.OutputStream
-import kotlin.system.measureTimeMillis
 
 @Keep
-class TemporaryExtractedFile(
+class TemporaryExtractedFile @JvmOverloads constructor(
     temporaryDirectory: File,
     private val outputPath: String,
     private val contentResolver: ContentResolver,
-    private val cache: DocumentFileCache
+    private val cache: DocumentFileCache,
+    private val checkpoint: () -> Unit = {}
 ) : OutputFile, AutoCloseable {
 
     private val file: File = File.createTempFile("tmp", null, temporaryDirectory)
@@ -45,27 +44,26 @@ class TemporaryExtractedFile(
 
     private fun copyToOutputFile() {
         Log.d(LOG_TAG, "Writing to target: $path")
-        var outputFile: DocumentFile
-        val creatingTime = measureTimeMillis { outputFile = createDocumentFile() }
-        Log.d(LOG_TAG, "Creating document took $creatingTime ms")
-
-        var outputStream: OutputStream
-        val openTime = measureTimeMillis {
-            outputStream = contentResolver.openOutputStream(outputFile.uri)
+        checkpoint()
+        val outputFile = createDocumentFile()
+        try {
+            val stream = contentResolver.openOutputStream(outputFile.uri)
                 ?: throw IOException("Couldn't open output file for writing.")
-        }
-        Log.d(LOG_TAG, "Opening document output stream took $openTime ms")
-
-        val writeTime = measureTimeMillis {
-            outputStream.use { output: OutputStream ->
-                val inputStream = FileInputStream(file)
-                inputStream.use { input: FileInputStream ->
-                    input.copyTo(output, 64 * 1024)
+            stream.use { output ->
+                FileInputStream(file).use { input ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        checkpoint()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                    }
                 }
             }
+        } catch (e: Exception) {
+            runCatching { outputFile.delete() }
+            throw e
         }
-
-        Log.d(LOG_TAG, "Writing document output stream took $writeTime ms")
     }
 
     private fun createDocumentFile(): DocumentFile {
