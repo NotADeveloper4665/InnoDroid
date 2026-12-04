@@ -4,7 +4,7 @@ import android.app.Dialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.DialogFragment
 import uk.co.armedpineapple.innoextract.R
 
@@ -19,7 +19,7 @@ class FileValidationErrorFragment : DialogFragment() {
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         return activity?.let {
             // Use the Builder class for convenient dialog construction
-            val builder = MaterialAlertDialogBuilder(it)
+            val builder = AlertDialog.Builder(it)
             val detail = arguments?.getString("detail")
             if (detail == null) {
                 builder.setView(R.layout.fragment_error)

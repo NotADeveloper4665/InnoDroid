@@ -1,8 +1,14 @@
 <resources>
-    <style name="Base.Innodroid.Theme" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Base.Innodroid.Theme" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#B9D9FF</item>
+        <item name="colorOnPrimary">#003258</item>
+        <item name="colorSecondaryContainer">#354863</item>
+        <item name="colorOnSecondaryContainer">#D4E4FF</item>
+        <item name="colorSurface">#171C24</item>
+        <item name="colorOnSurface">#E2E8F3</item>
         <item name="android:windowBackground">?attr/colorSurface</item>
-        <item name="android:windowLightStatusBar">@bool/light_system_bars</item>
-        <item name="android:windowLightNavigationBar">@bool/light_system_bars</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 
     <style name="AppBaseTheme" parent="Base.Innodroid.Theme" />
@@ -12,7 +18,7 @@
         <item name="android:minHeight">48dp</item>
     </style>
 
-    <style name="IntroDialogTheme" parent="ThemeOverlay.Material3.Dialog">
+    <style name="IntroDialogTheme" parent="Theme.Material3.Dark.Dialog">
         <item name="android:windowNoTitle">false</item>
     </style>
 </resources>

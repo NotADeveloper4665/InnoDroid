@@ -21,3 +21,9 @@ OpenAI Codex assisted with development of this fork, including Android build mod
 
 # License
 This application is available under the [MIT license](LICENSE).
+
+## Experimental
+
+[Download the experimental Material You APK for ARM64](https://raw.githubusercontent.com/NotADeveloper4665/InnoDroid/experimental/downloads/Innodroid-4.2.0-alpha9-arm64-v8a.apk) · [Experimental branch](https://github.com/NotADeveloper4665/InnoDroid/tree/experimental)
+
+This is the 4.2.0-alpha9 preview. Its on-device appearance has yet to be verified.
