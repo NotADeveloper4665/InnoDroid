@@ -1,5 +1,5 @@
 <resources>
-    <style name="AppBaseTheme" parent="Theme.Material3.Dark.NoActionBar">
+    <style name="Base.Innodroid.Theme" parent="Theme.Material3.Dark.NoActionBar">
         <item name="colorPrimary">#B9D9FF</item>
         <item name="colorOnPrimary">#003258</item>
         <item name="colorSecondaryContainer">#354863</item>
@@ -10,6 +10,8 @@
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>
+
+    <style name="AppBaseTheme" parent="Base.Innodroid.Theme" />
 
     <style name="Widget.Innodroid.SelectorAction" parent="Widget.Material3.Button.TextButton">
         <item name="android:textSize">16sp</item>

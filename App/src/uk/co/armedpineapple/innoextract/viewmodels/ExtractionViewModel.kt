@@ -73,14 +73,8 @@ class ExtractionViewModel(application: Application) : AndroidViewModel(applicati
         val selected = fileUri ?: return
         validationJob?.cancel()
         validationJob = viewModelScope.launch {
-            try {
-                val result = withContext(Dispatchers.IO) { service.check(selected) }
-                onFileValidated(result)
-                if (!result.isValid) {
-                    mutableValidationError.value = getApplication<Application>().getString(
-                        R.string.this_file_is_not_a_valid_inno_setup_installer_and_cannot_be_extracted_using_this_application
-                    )
-                }
+            val result = try {
+                withContext(Dispatchers.IO) { service.check(selected) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -88,6 +82,14 @@ class ExtractionViewModel(application: Application) : AndroidViewModel(applicati
                 onFileValidated(InnoValidationResult(false, -1, byteArrayOf(), byteArrayOf()))
                 mutableValidationError.value = e.localizedMessage
                     ?: getApplication<Application>().getString(R.string.could_not_open_installer)
+                return@launch
+            }
+
+            onFileValidated(result)
+            if (!result.isValid) {
+                mutableValidationError.value = getApplication<Application>().getString(
+                    R.string.this_file_is_not_a_valid_inno_setup_installer_and_cannot_be_extracted_using_this_application
+                )
             }
         }
     }
