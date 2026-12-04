@@ -7,9 +7,13 @@ Innodroid is a fork of [Inno Setup Extractor for Android](https://github.com/ala
 
 Select the installer EXE and all matching BIN files in the file picker. Innodroid checks readable storage capacity and runs the installer’s integrity checks before creating output. The foreground notification shows progress, speed and estimated time, with pause, resume and cancel controls.
 
-[![Get it on Google Play](https://play.google.com/intl/en_gb/badges/images/generic/en_badge_web_generic.png)](https://play.google.com/store/apps/details?id=uk.co.armedpineapple.innoextract&pcampaignid=MKT-Other-global-all-co-prtnr-py-PartBadge-Mar2515-1)
+## Download
 
-You can read more about this project here: https://www.armedpineapple.co.uk/projects/inno-setup-extractor/
+Get the signed ARM64 APK from [GitHub Releases](https://github.com/NotADeveloper4665/InnoDroid/releases).
+
+## AI disclosure
+
+OpenAI Codex assisted with development of this fork, including Android build modernization, extraction features, and documentation. The upstream projects are credited above.
 
 # License
 This application is available under the [MIT license](https://github.com/alanwoolley/innoextract-android/blob/master/LICENSE)
