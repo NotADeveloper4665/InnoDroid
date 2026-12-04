@@ -11,15 +11,16 @@ dependencies {
 }
 
 android {
-    compileSdkVersion 34
+    compileSdkVersion 36
     namespace 'uk.co.armedpineapple.innoextract.gogapi'
 
+    kotlinOptions { jvmTarget = '17' }
     compileOptions {
         sourceCompatibility = 17
         targetCompatibility = 17
     }
     defaultConfig {
         minSdkVersion 26
-        targetSdkVersion 34
+        targetSdkVersion 36
     }
 }
